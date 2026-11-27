@@ -630,3 +630,14 @@ Série 31 (305), posée le 2026-11-20 dans [serie-31-envoyee.md](serie-31-envoye
 | # | Sujet | Décision | Remplace ou précise |
 |---|---|---|---|
 | 305 | Lancement du chantier 13 | **A** : tu approuves le dossier `Os-App-BoxedWine` dans l'app, puis tu réponds « fait ». | 296 A |
+
+Série 32 (306 à 311), posée le 2026-11-20 dans la session Kazo et recopiée dans [serie-32-envoyee.md](serie-32-envoyee.md) (désactiver une Feature sans la désinstaller, ADR Kazo 0287). Réponse du même jour : « ok, recommandés ».
+
+| # | Sujet | Décision | Remplace ou précise |
+|---|---|---|---|
+| 306 | Qui désactive une Feature | **A** : un administrateur seulement, pour toute la machine ; état dans `/etc/kazoos/features.config`. | 283 B |
+| 307 | Processus d'une Feature désactivée | **A** : arrêtés comme à la désinstallation (délai de grâce, liste avant de confirmer) ; réactiver relance les services automatiques. | ADR Kazo 0097, 0286 |
+| 308 | Apps qui dépendent de la Feature | **A** : désactivées avec elle, listées avant de confirmer, remises en service à la réactivation. | ADR Kazo 0248 |
+| 309 | Commande au terminal | **A** : `sudo kazopkg disable <id>` et `enable <id>` ; `list` et `info` montrent l'état. | |
+| 310 | Mise à jour d'une Feature désactivée | **A** : elle s'installe et la Feature reste désactivée. | |
+| 311 | Boutons de la carte | **A** : *Activer* ou *Désactiver*, *Détails*, *Ouvrir dans le Store* ; pas de *Désinstaller* dans la page. | ADR Kazo 0249, 0285 |
