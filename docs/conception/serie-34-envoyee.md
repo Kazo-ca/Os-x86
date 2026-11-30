@@ -71,3 +71,15 @@ Réponse du 2026-11-30, commune aux séries 33 et 34. Tes mots : « 317. b » pu
 
 - 312 à 316 et 318 : **A**.
 - 317 : **B**, et non la recommandation.
+
+### Cas limites de 317 B
+
+Ta réponse ne les couvre pas. La session Kazo les a réglés d'après le comportement actuel du code, et l'ADR Kazo 0289 les décrit. Les dates vont dans la section `[installed]` de `/etc/kazoos/features.config`.
+
+- Une mise à jour ou un retour à une version antérieure garde la première date. Une Feature installée avant cette version de Kazo n'a pas de date, et une mise à jour ne lui en donne pas.
+- Si la date ne peut pas être écrite, l'installation échoue.
+- Retirer le paquet efface la date ; le réinstaller en donne une nouvelle.
+- Une désinstallation par `apps.config` garde la date.
+- Les Features intégrées à l'hôte n'ont pas de date et passent en premier.
+- Viennent ensuite, par identifiant, celles dont la date manque ou est illisible (une date illisible ajoute un avertissement au journal système), puis les Features datées.
+- À date égale, l'identifiant départage.

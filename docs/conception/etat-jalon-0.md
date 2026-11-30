@@ -52,11 +52,11 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 
 ## En cours
 
-Dans la session Kazo, dans cet ordre :
+Quatre PR de Kazo sont ouvertes au 2026-11-30, à fusionner par toi :
 
-1. **Synchro et numéro d'ADR** : fusion de `main` (3.6.0) et ADR 0287 renumérotée 0288, faites en local ; comparaison des tests, puis PR vers `feature/base`.
-2. **Correctif 321 A** ([série 33](serie-33-envoyee.md)) : les deux défauts de Kazo qui touchent BoxedWine. Issue, PR vers `main` (version 3.6.1) et PR de report vers `feature/base`. Une fois la 3.6.1 publiée, BoxedWine et Os-x86 l'épinglent.
-3. **Kazo 0251**, route du shell vers les apps à capacité d'exécution ([série 34](serie-34-envoyee.md), 312 à 316 et 318 A, 317 B), PR vers `feature/base`.
+1. **Synchro et numéro d'ADR** : PR Kazo-ca/Os#644 vers `feature/base` (fusion de `main` 3.6.0, ADR 0287 renumérotée 0288). À fusionner avec « Create a merge commit ».
+2. **Correctif 321 A** ([série 33](serie-33-envoyee.md), issue Kazo-ca/Os#642) : PR #643 vers `main` (version 3.6.1, publiée par `release.yml` après la fusion) et PR #645 vers `feature/base` (le correctif seul). Une fois la 3.6.1 publiée, BoxedWine et Os-x86 l'épinglent. La prochaine synchro de `main` vers `feature/base` aura probablement un conflit dans `TestDefinitions.cs`.
+3. **Kazo 0251**, route du shell vers les apps à capacité d'exécution ([série 34](serie-34-envoyee.md), 312 à 316 et 318 A, 317 B), avec l'ADR d'ajustement 0289 : PR #646 vers `feature/base`, à fusionner après #644. Aucun échec de test attribué à ce travail. La route n'a été essayée ni dans un navigateur, ni dans un vrai worker, ni avec BoxedWine.
 
 ## Reste à faire
 
@@ -71,7 +71,7 @@ Dans la session Kazo, dans cet ordre :
 **Kazo** : le code des ADR 0249 et 0251 à 0255, un chantier par ADR, dans l'ordre 0249 (fait, dans `feature/base`, avec son correctif 283 B), 0254 (fait, dans `feature/base`), 0251, 0252, 0253, 0255 ; puis une version publiée de Kazo pour y épingler Os-x86.
 
 **À régler par toi**
-- Approuver le dossier `Os-App-BoxedWine` dans l'app (« Nouvelle session »), puis répondre « fait » (305 A).
+- Fusionner les PR de Kazo listées dans « En cours ».
 - Activer GitHub Pages sur Os-x86 (source « GitHub Actions ») et la variable `OSX86_PUBLISH_PAGES=true`.
 - Fournir l'origine R2 et les secrets `OSX86_R2_*` quand les vraies images seront prêtes.
 
