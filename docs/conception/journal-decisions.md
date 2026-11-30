@@ -641,3 +641,21 @@ Série 32 (306 à 311), posée le 2026-11-20 dans la session Kazo et recopiée d
 | 309 | Commande au terminal | **A** : `sudo kazopkg disable <id>` et `enable <id>` ; `list` et `info` montrent l'état. | |
 | 310 | Mise à jour d'une Feature désactivée | **A** : elle s'installe et la Feature reste désactivée. | |
 | 311 | Boutons de la carte | **A** : *Activer* ou *Désactiver*, *Détails*, *Ouvrir dans le Store* ; pas de *Désinstaller* dans la page. | ADR Kazo 0249, 0285 |
+
+Série 33 (320 à 325, [serie-33-envoyee.md](serie-33-envoyee.md), BoxedWine minimal) et série 34 (312 à 318, [serie-34-envoyee.md](serie-34-envoyee.md), ADR Kazo 0251), posées le 2026-11-30. Réponse du même jour pour les deux : « 317. b » puis « Pour le reste je suis d'accord avec tes recommendations ».
+
+| # | Sujet | Décision | Remplace ou précise |
+|---|---|---|---|
+| 312 | `ProgramHost` | **A** : contrat et étape 2 de la route livrés avec 0251 ; le Terminal le fournit avec 0252. | 251 A |
+| 313 | Refus d'un programme | **A** : `KazoProgram.Current` et `KazoProgram.RefuseAsync` dans le SDK ; une app fenêtrée refuse pendant son initialisation. | 253 A |
+| 314 | App par défaut de `execute` | **A** : `xdg-mime default` règle `open` et `execute` ; une commande est acceptée pour `execute` seulement. | 254 A |
+| 315 | « Ouvrir avec » annulée ou impossible | **A** : code 126 ; si elle ne peut pas s'afficher, liste des candidats sur la sortie d'erreur. | 254 A |
+| 316 | Format reconnu sans candidat | **A** : jamais lu comme un script, code 126. | 242 A |
+| 317 | Ordre des détecteurs | **B** : ordre d'installation ; l'OS enregistre la date d'installation de chaque Feature. | 252 A |
+| 318 | Scripts du shell | **A** : `#!`, `.sh`, `.bash` et `.hsh` restent au shell ; le validateur refuse `execute` pour eux. | 253 A |
+| 320 | Contrats d'Os-x86 dans BoxedWine | **A** : sous-module sur `j0/base`, puis paquet NuGet à la première publication. | |
+| 321 | Deux défauts de Kazo qui touchent BoxedWine | **A** : issue et correctif, Kazo 3.6.1, puis épinglage ; la dépendance reste obligatoire. | ADR Kazo 0248 |
+| 322 | Console de BoxedWine | **A** : mode ligne au jalon 0, puis émulateur VT de l'ADR 0252. | |
+| 323 | Tutoriel | **A** : avant le programme, au « vous ». | |
+| 324 | Description du dépôt | **A** : « BoxedWine : application de Kazo OS qui lance les programmes Windows et DOS avec Os-x86 ». | |
+| 325 | `boxedwine setup.exe` au Terminal | **A** : console dans la fenêtre au jalon 0, dans le Terminal avec l'ADR 0252. | 163 A |

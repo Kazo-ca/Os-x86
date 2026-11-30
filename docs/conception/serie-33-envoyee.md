@@ -51,4 +51,8 @@ Le Terminal attend la fermeture de la fenêtre, mais la console est dans la fen�
 
 ## Réponses
 
-En attente.
+Réponse du 2026-11-30, commune aux séries 33 et 34. Tes mots : « 317. b » puis « Pour le reste je suis d'accord avec tes recommendations ».
+
+- 320 à 325 : **A** partout.
+- 321 : l'issue et le correctif se font dans la session Kazo, version 3.6.1, avant le code de l'ADR 0251. Cet ordre vient de la session d'origine, pas de ta réponse.
+- 324 : la description du dépôt est changée le 2026-11-30.
