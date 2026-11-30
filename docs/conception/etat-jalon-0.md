@@ -52,9 +52,11 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 
 ## En cours
 
-- **Kazo, synchro et numéro d'ADR** : fusion de `main` (3.6.0) dans la série `feature/base` et ADR 0287 renumérotée 0288, dans la session Kazo, PR vers `feature/base`.
-- **Kazo 0251**, route du shell vers les apps à capacité d'exécution, dans la session Kazo, après la synchro. Questions éventuelles : 312 à 319, puis à partir de 330.
-- **BoxedWine** : questions 320 à 325 posées ([série 33](serie-33-envoyee.md)). La 321 bloque le lancement de l'app.
+Dans la session Kazo, dans cet ordre :
+
+1. **Synchro et numéro d'ADR** : fusion de `main` (3.6.0) et ADR 0287 renumérotée 0288, faites en local ; comparaison des tests, puis PR vers `feature/base`.
+2. **Correctif 321 A** ([série 33](serie-33-envoyee.md)) : les deux défauts de Kazo qui touchent BoxedWine. Issue, PR vers `main` (version 3.6.1) et PR de report vers `feature/base`. Une fois la 3.6.1 publiée, BoxedWine et Os-x86 l'épinglent.
+3. **Kazo 0251**, route du shell vers les apps à capacité d'exécution ([série 34](serie-34-envoyee.md), 312 à 316 et 318 A, 317 B), PR vers `feature/base`.
 
 ## Reste à faire
 
