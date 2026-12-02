@@ -1,4 +1,4 @@
-# Jalon 0 — où on en est (2026-12-01)
+# Jalon 0 — où on en est (2026-12-02)
 
 **Repris le 2026-11-14**, après une pause du 12 au 14 novembre. Les sessions de travail tournent sur Opus 5.5 ; Fable est réservé aux analyses.
 
@@ -60,7 +60,7 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 
 - **Kazo 3.6.1** : publiée le 2026-12-01 ; Os-x86 et BoxedWine l'épinglent (voir « Fait »).
   - L'issue Kazo #642 reste ouverte : la PR ne la ferme pas d'elle-même.
-- **Kazo 0252**, le Terminal affiche un programme invité ([série 35](serie-35-envoyee.md), 330 à 336, 338 et 339 A, 337 sans bouton « Arrêter ») : code en cours dans la session Kazo du chantier 26, puis PR vers `feature/base`. 334 A et 337 iront dans une ADR d'ajustement.
+- **Kazo 0252**, le Terminal affiche un programme invité ([série 35](serie-35-envoyee.md), 330 à 336, 338 et 339 A, 337 sans bouton « Arrêter ») : PR Kazo-ca/Os#647 vers `feature/base`, ouverte le 2026-12-02 (ADR d'ajustement 0290 pour 334 A et 337). Tests unitaires et de bout en bout : aucun échec propre à la branche. Premier passage de CI rouge : la règle `x86/` du `.gitignore` excluait le dossier `X86/` du Terminal ; corrigé (fc1fe361), CI verte. À fusionner par toi.
 
 ## Reste à faire
 
