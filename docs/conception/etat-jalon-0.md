@@ -1,4 +1,4 @@
-# Jalon 0 — où on en est (2026-11-30)
+# Jalon 0 — où on en est (2026-12-01)
 
 **Repris le 2026-11-14**, après une pause du 12 au 14 novembre. Les sessions de travail tournent sur Opus 5.5 ; Fable est réservé aux analyses.
 
@@ -25,6 +25,8 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 - Code de l'ADR 0254, événements par usager (journal personnel, 137 ; séries [28](serie-28-envoyee.md) à [30](serie-30-envoyee.md)) : fusionné dans `feature/base` (PR #631) le 2026-11-24. TODO Kazo : #632 (protection du journal).
 - Correctif 283 B (chantier 23), désactiver une Feature sans la désinstaller ([série 32](serie-32-envoyee.md)) : fusionné dans `feature/base` (PR #641) le 2026-11-30. Son ADR 0287 doit devenir 0288 : `todo-wins/base` a fusionné une autre ADR 0287 avant elle.
 - Kazo 3.6.0 publiée le 2026-11-25 depuis `main`, sans le code des ADR 0249 et 0254 ni le correctif 283 B.
+- Synchro de `main` (3.6.0) dans `feature/base`, avec l'ADR 0287 du correctif 283 B renumérotée 0288 : fusionnée (PR #644, commit de fusion) le 2026-12-01.
+- Correctif 321 A ([série 33](serie-33-envoyee.md), issue #642, dépendances des Features dans les deux catalogues réduits) : fusionné dans `main` (PR #643, version 3.6.1) et dans `feature/base` (PR #645) le 2026-12-01. La publication de la 3.6.1 suit la vérification de `main`.
 - Tout ce code est dans `main` de Kazo et publié en `v3.4.0-preview.2` à `.4`.
 
 **BoxedWine (dépôt Kazo-ca/Os-App-BoxedWine, série `j0/base`)**
@@ -52,11 +54,8 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 
 ## En cours
 
-Quatre PR de Kazo sont ouvertes au 2026-11-30, à fusionner par toi :
-
-1. **Synchro et numéro d'ADR** : PR Kazo-ca/Os#644 vers `feature/base` (fusion de `main` 3.6.0, ADR 0287 renumérotée 0288). À fusionner avec « Create a merge commit ».
-2. **Correctif 321 A** ([série 33](serie-33-envoyee.md), issue Kazo-ca/Os#642) : PR #643 vers `main` (version 3.6.1, publiée par `release.yml` après la fusion) et PR #645 vers `feature/base` (le correctif seul). Une fois la 3.6.1 publiée, BoxedWine et Os-x86 l'épinglent. La prochaine synchro de `main` vers `feature/base` aura probablement un conflit dans `TestDefinitions.cs`.
-3. **Kazo 0251**, route du shell vers les apps à capacité d'exécution ([série 34](serie-34-envoyee.md), 312 à 316 et 318 A, 317 B), avec l'ADR d'ajustement 0289 : PR #646 vers `feature/base`, à fusionner après #644. Aucun échec de test attribué à ce travail. La route n'a été essayée ni dans un navigateur, ni dans un vrai worker, ni avec BoxedWine.
+- **Kazo 3.6.1** : publication en cours par `release.yml`, après la vérification de `main`. Ensuite, BoxedWine et Os-x86 l'épinglent (321 A), chacun par une PR vers son `j0/base`, fusionnée sur ton accord. Puis l'essai complet de BoxedWine dans Kazo, le retrait du contournement `build/FeaturePermissions.targets` et un nouvel essai de Ctrl+C. L'issue #642 reste ouverte : la PR ne la ferme pas d'elle-même.
+- **Kazo 0251**, route du shell vers les apps à capacité d'exécution ([série 34](serie-34-envoyee.md), 312 à 316 et 318 A, 317 B), avec l'ADR d'ajustement 0289 : PR #646 vers `feature/base`, CI verte, à fusionner par toi. Aucun échec de test attribué à ce travail. La route n'a été essayée ni dans un navigateur, ni dans un vrai worker, ni avec BoxedWine.
 
 ## Reste à faire
 
@@ -71,7 +70,7 @@ Quatre PR de Kazo sont ouvertes au 2026-11-30, à fusionner par toi :
 **Kazo** : le code des ADR 0249 et 0251 à 0255, un chantier par ADR, dans l'ordre 0249 (fait, dans `feature/base`, avec son correctif 283 B), 0254 (fait, dans `feature/base`), 0251, 0252, 0253, 0255 ; puis une version publiée de Kazo pour y épingler Os-x86.
 
 **À régler par toi**
-- Fusionner les PR de Kazo listées dans « En cours ».
+- Fusionner la PR Kazo #646 (ADR 0251).
 - Activer GitHub Pages sur Os-x86 (source « GitHub Actions ») et la variable `OSX86_PUBLISH_PAGES=true`.
 - Fournir l'origine R2 et les secrets `OSX86_R2_*` quand les vraies images seront prêtes.
 
