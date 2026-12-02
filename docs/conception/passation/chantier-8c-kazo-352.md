@@ -3,6 +3,9 @@
 PR `j0/8c-kazo-352` → `j0/base`. Suite du chantier 8b ([note](chantier-8b-kazo-351.md)), décidée par
 293 A : épingler Kazo 3.5.2, qui corrige Kazo-ca/Os#625 (PR Kazo #629, ADR 0286 de Kazo).
 
+> **Suite au chantier 8d** : Os-x86 est épinglé sur Kazo 3.6.1 (Kazo-ca/Os#642, décision 321 A).
+> Voir [la note du chantier 8d](chantier-8d-kazo-361.md).
+
 ## Ce qui change
 
 - **Kazo 3.5.2** épinglé : sous-module `external/KazoOs` sur `v3.5.2`. Le manifeste de la Feature et
