@@ -659,3 +659,18 @@ Série 33 (320 à 325, [serie-33-envoyee.md](serie-33-envoyee.md), BoxedWine min
 | 323 | Tutoriel | **A** : avant le programme, au « vous ». | |
 | 324 | Description du dépôt | **A** : « BoxedWine : application de Kazo OS qui lance les programmes Windows et DOS avec Os-x86 ». | |
 | 325 | `boxedwine setup.exe` au Terminal | **A** : console dans la fenêtre au jalon 0, dans le Terminal avec l'ADR 0252. | 163 A |
+
+Série 35 (330 à 339, [serie-35-envoyee.md](serie-35-envoyee.md), ADR Kazo 0252, le Terminal affiche un programme invité), posée le 2026-12-01 par la session Kazo du chantier 26. Réponse du même jour : « 337. pas de button arreter. Comme dans un terminal on peut faire ctrl+c ou fermer le terminal. » puis « pour le reste je suis daccord avec tes recommendations ».
+
+| # | Sujet | Décision | Remplace ou précise |
+|---|---|---|---|
+| 330 | Programme en séquences VT | **A** : mode « flux » de la session plein écran (octets dans xterm.js, clavier en octets) ; cellules gardées pour DOS. | 213 A |
+| 331 | Émulateur VT de BoxedWine | **A** : composant public `KazoVtConsole` dans `Kazo.Os.AppSdk.Terminal`. | 322 A |
+| 332 | `boxedwine setup.exe` au Terminal | **A** : une app fenêtrée lancée d'un shell qui a un terminal reçoit la session en mode flux (`KazoConsole.Terminal`). | 325 A |
+| 333 | Référence à `Os-x86.Interface` | **B** : paquet local commité dans un flux du dépôt Kazo, construit depuis un commit nommé d'Os-x86 ; nuget.org ensuite. | 245 B |
+| 334 | Programmes exécutés par le Terminal | **A** : ce que `RunProgramAsync` accepte ; sinon l'hôte répond `null` et la route continue (écart à l'ADR 0252). | 312 A |
+| 335 | Onglet « session Os-x86 » | **A** : menu sur « + » avec les VM de l'usager ; fermer l'onglet ferme la console. | |
+| 336 | Tab comme touche nommée | **A** : `TerminalKey.Tab` pour les sessions qui posent `Options`, `"	"` pour les autres. | |
+| 337 | Bouton « Arrêter » et indicateur « Échap » | **Autre** : pas de bouton ; on arrête par Ctrl+C ou en fermant le terminal. Indicateur « Échap » dans le panneau, en haut à droite. | 215 A, 216 A |
+| 338 | Image et fenêtre de tailles différentes | **A** : plus petite centrée, plus grande coupée au coin haut gauche, avertissement sous `MinimumViewport`. | |
+| 339 | Vérification | **A** : unitaires avec un faux `Ix86`, Playwright sans Os-x86 ; essai réel côté Os-x86 après une version publiée de Kazo. | |
