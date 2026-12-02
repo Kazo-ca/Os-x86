@@ -55,7 +55,11 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 
 ## En cours
 
-- **Kazo 3.6.1** : vérification de `main` réussie, publication en cours par `release.yml`. Ensuite, BoxedWine et Os-x86 l'épinglent (321 A), chacun par une PR vers son `j0/base`, fusionnée sur ton accord. Puis l'essai complet de BoxedWine dans Kazo, le retrait du contournement `build/FeaturePermissions.targets` et un nouvel essai de Ctrl+C. L'issue #642 reste ouverte : la PR ne la ferme pas d'elle-même.
+- **Kazo 3.6.1** : publiée le 2026-12-01. Épinglage (321 A) :
+  - Os-x86 : PR #21 vers `j0/base` (sous-module `external/KazoOs` sur `v3.6.1`, sans changement de code). Tu as donné ton accord pour la fusionner quand sa CI est verte ; trois contrôles échouent encore (`linux-base` et `wine` : paquets Alpine épinglés introuvables ; `build` : couverture sous 80 % en CI).
+  - BoxedWine : branche `j0/13b-kazo-361`, épinglage fait et contournement `build/FeaturePermissions.targets` retiré ; essai complet dans Kazo 3.6.1 et nouvel essai de Ctrl+C après la reconstruction du pack Wine, puis PR.
+  - L'issue Kazo #642 reste ouverte : la PR ne la ferme pas d'elle-même.
+- **Kazo 0252**, le Terminal affiche un programme invité ([série 35](serie-35-envoyee.md), 330 à 336, 338 et 339 A, 337 sans bouton « Arrêter ») : code en cours dans la session Kazo du chantier 26, puis PR vers `feature/base`. 334 A et 337 iront dans une ADR d'ajustement.
 
 ## Reste à faire
 
