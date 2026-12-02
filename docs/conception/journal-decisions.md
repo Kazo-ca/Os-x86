@@ -674,3 +674,12 @@ Série 35 (330 à 339, [serie-35-envoyee.md](serie-35-envoyee.md), ADR Kazo 0252
 | 337 | Bouton « Arrêter » et indicateur « Échap » | **Autre** : pas de bouton ; on arrête par Ctrl+C ou en fermant le terminal. Indicateur « Échap » dans le panneau, en haut à droite. | 215 A, 216 A |
 | 338 | Image et fenêtre de tailles différentes | **A** : plus petite centrée, plus grande coupée au coin haut gauche, avertissement sous `MinimumViewport`. | |
 | 339 | Vérification | **A** : unitaires avec un faux `Ix86`, Playwright sans Os-x86 ; essai réel côté Os-x86 après une version publiée de Kazo. | |
+
+Série 36 (326 à 329, [serie-36-envoyee.md](serie-36-envoyee.md), BoxedWine sur Kazo 3.6.1), posée le 2026-12-01 par la session BoxedWine du chantier 13b. 326 et 328 réglées par la fusion d'Os-x86 #21 ; réponse du même jour pour 327 et 329 : « ok, recommandés ».
+
+| # | Sujet | Décision | Remplace ou précise |
+|---|---|---|---|
+| 326 | Sous-module d'Os-x86 et version de Kazo | **B** de fait : sous-module sur `6f4c3558` (Os-x86 #21), CI stricte (même version, même commit de Kazo). | 320 A |
+| 327 | Hôte de l'essai dans le dépôt | **A** : PR à part, `src/BoxedWine.Os` hors de la solution, Release seulement, page « Essayer BoxedWine ». | |
+| 328 | Recette linux-base d'Os-x86 | Réglée par Os-x86 #21 : `linux-virt 6.18.66-r0`, `busybox 1.37.0-r32`. | |
+| 329 | Essai automatisé | **A** : plus tard, test `e2e` Playwright avec l'hôte de 327, la nuit et à la demande ; issue `TODO`. | |
