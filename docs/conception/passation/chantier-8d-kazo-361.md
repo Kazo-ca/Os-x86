@@ -18,6 +18,10 @@ BoxedWine l'épinglent, chacun par sa PR.
 - **Pas de changement de code** : aucune API qu'Os-x86 utilise ne change entre 3.5.2 et 3.6.1, et
   `ca.kazo.x86` n'a pas de dépendance. Le correctif sert surtout à BoxedWine, qui dépend de
   `ca.kazo.x86`.
+- **Image `linux-base`** : Alpine a remplacé les paquets épinglés pendant la PR (la CI des images
+  échouait à `apk fetch`). `linux-virt` passe de 6.18.64-r0 à 6.18.66-r0 et `busybox` de 1.37.0-r31
+  à 1.37.0-r32 (`images/linux-base/Dockerfile`, `images.md`), comme le chantier 8b l'avait fait
+  pour 6.18.63-r0. `wine` part de cette image.
 - **Docs** : `README.md`, `features.md` et le changelog (fr, en) parlent de 3.6.1 ; la note du
   chantier 8c renvoie ici.
 
@@ -38,6 +42,8 @@ BoxedWine l'épinglent, chacun par sa PR.
 - La Feature installée par kazopkg ou le Store n'a pas été essayée dans un navigateur.
 - Le cas de #642 (une app qui dépend de `ca.kazo.x86`) se vérifie du côté de BoxedWine, pas ici.
 - Les tests `guest` : la CI les lance.
+- Les images avec les nouveaux `linux-virt` et `busybox` n'ont pas été construites en local : la CI
+  des images les construit et les essaie.
 
 ## Piège
 
