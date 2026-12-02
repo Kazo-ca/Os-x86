@@ -34,6 +34,7 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 - Chantier 13, BoxedWine minimal (associations `.exe`, `.com`, `.bat`, `.cmd`, `.msi`, lancement par `Ix86`, console, tutoriel, `BoxedWine.Lib`, licence MIT) : fusionné (PR #2) le 2026-11-24. **L'app ne se lance pas encore dans Kazo**, à cause d'un défaut de Kazo (question 321, [série 33](serie-33-envoyee.md)) ; l'essai de bout en bout a réussi avec la dépendance rendue facultative, en local seulement. Sa démonstration par le terminal (`./setup.exe`) attend le code Kazo de l'ADR 0251.
 
 **Os-x86 (dépôt Kazo-ca/Os-x86, série `j0/base`)**
+- Chantier 8d, Kazo 3.6.1 épinglé (321 A), sans changement de code ; `linux-virt` 6.18.66-r0 et `busybox` 1.37.0-r32, les versions épinglées n'étant plus sur le miroir Alpine ; délai donné au testhost pour écrire la couverture en CI : fusionné (PR #21) le 2026-12-01.
 - Chantier 8c, Kazo 3.5.2 épinglé ; le service `ca.kazo.x86.host` démarre seul à la connexion, test `X86HostTests`, limite retirée de la doc : fusionné (PR #20) le 2026-11-18.
 - Chantier 8b, Kazo 3.5.1 épinglé, contournement de #621 retiré, `linux-virt` 6.18.64-r0 ; limite du service à la connexion documentée (293 A) : fusionné (PR #19) le 2026-11-18.
 - Chantier 8, la commande `x86` devient la Feature `ca.kazo.x86` (Kazo 3.5.0 épinglé, permissions et rôle `x86:vm-manager` déclarés, `Ix86` résolu par `GetServiceAsync`, état par usager dans l'OPFS, enfant de service `ca.kazo.x86.host`, avertissement d'éviction localisé ; [série 25](serie-25-envoyee.md)) : fusionné (PR #18) le 2026-11-18.
@@ -56,7 +57,6 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 ## En cours
 
 - **Kazo 3.6.1** : publiée le 2026-12-01. Épinglage (321 A) :
-  - Os-x86 : PR #21 vers `j0/base` (sous-module `external/KazoOs` sur `v3.6.1`, sans changement de code). Tu as donné ton accord pour la fusionner quand sa CI est verte ; trois contrôles échouent encore (`linux-base` et `wine` : paquets Alpine épinglés introuvables ; `build` : couverture sous 80 % en CI).
   - BoxedWine : branche `j0/13b-kazo-361`, épinglage fait et contournement `build/FeaturePermissions.targets` retiré ; essai complet dans Kazo 3.6.1 et nouvel essai de Ctrl+C après la reconstruction du pack Wine, puis PR.
   - L'issue Kazo #642 reste ouverte : la PR ne la ferme pas d'elle-même.
 - **Kazo 0252**, le Terminal affiche un programme invité ([série 35](serie-35-envoyee.md), 330 à 336, 338 et 339 A, 337 sans bouton « Arrêter ») : code en cours dans la session Kazo du chantier 26, puis PR vers `feature/base`. 334 A et 337 iront dans une ADR d'ajustement.
