@@ -22,6 +22,12 @@ BoxedWine l'épinglent, chacun par sa PR.
   échouait à `apk fetch`). `linux-virt` passe de 6.18.64-r0 à 6.18.66-r0 et `busybox` de 1.37.0-r31
   à 1.37.0-r32 (`images/linux-base/Dockerfile`, `images.md`), comme le chantier 8b l'avait fait
   pour 6.18.63-r0. `wine` part de cette image.
+- **Couverture à 0 % par moments en CI** (`build`) : coverlet.msbuild écrit ses données à la sortie
+  du testhost, et vstest tue un testhost qui n'est pas sorti 100 ms après les tests (KnownIssues de
+  coverlet, vstest#1900). La mesure lit alors 0 % (« Hits file not found ») et le seuil de 80 %
+  échoue, alors que les tests passent. Reproduit en local avec `VSTEST_TESTHOST_SHUTDOWN_TIMEOUT=1`.
+  `ci.yml` donne maintenant 30 s au testhost pour cette étape ; un testhost qui sort plus tôt
+  n'attend pas.
 - **Docs** : `README.md`, `features.md` et le changelog (fr, en) parlent de 3.6.1 ; la note du
   chantier 8c renvoie ici.
 

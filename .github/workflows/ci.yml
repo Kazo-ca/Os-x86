@@ -43,6 +43,11 @@ jobs:
         run: dotnet build OsX86.sln -c Release -warnaserror
 
       - name: Unit tests with coverage (80 % of lines on the C# of OsX86 and OsX86.Feature)
+        env:
+          # coverlet.msbuild writes its hits when the testhost exits, and vstest kills a testhost
+          # that has not exited 100 ms after the run (coverlet KnownIssues, vstest#1900): the
+          # coverage then reads 0 %. A testhost that exits sooner does not wait for this limit.
+          VSTEST_TESTHOST_SHUTDOWN_TIMEOUT: "30000"
         run: >
           dotnet test OsX86.sln -c Release --no-build --filter "Category!=guest"
           -p:CollectCoverage=true "-p:Include=[OsX86]*%2c[OsX86.Feature]*"
