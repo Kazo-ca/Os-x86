@@ -61,6 +61,7 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 
 - **Kazo 3.6.1** : publiée le 2026-12-01 ; Os-x86 et BoxedWine l'épinglent (voir « Fait »).
   - L'issue Kazo #642 reste ouverte : la PR ne la ferme pas d'elle-même.
+- **Kazo 0253**, expéditeur marqué ([série 37](serie-37-envoyee.md), 340 à 345 A) : code en cours dans la session Kazo du chantier 27 (branche `feature/27-marked-sender`), puis PR vers `feature/base`.
 
 ## Reste à faire
 

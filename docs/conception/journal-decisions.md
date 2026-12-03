@@ -683,3 +683,14 @@ Série 36 (326 à 329, [serie-36-envoyee.md](serie-36-envoyee.md), BoxedWine sur
 | 327 | Hôte de l'essai dans le dépôt | **A** : PR à part, `src/BoxedWine.Os` hors de la solution, Release seulement, page « Essayer BoxedWine ». | |
 | 328 | Recette linux-base d'Os-x86 | Réglée par Os-x86 #21 : `linux-virt 6.18.66-r0`, `busybox 1.37.0-r32`. | |
 | 329 | Essai automatisé | **A** : plus tard, test `e2e` Playwright avec l'hôte de 327, la nuit et à la demande ; issue `TODO`. | |
+
+Série 37 (340 à 345, [serie-37-envoyee.md](serie-37-envoyee.md), expéditeur marqué, code de l'ADR Kazo 0253), posée le 2026-12-02 par la session Kazo du chantier 27. Réponse du même jour : « ok, recommandés ». L'ADR d'ajustement (0291 si libre) les consigne.
+
+| # | Sujet | Décision | Remplace ou précise |
+|---|---|---|---|
+| 340 | Place de l'expéditeur | **A** : `IAppExecutionContext.Sender` toujours rempli par l'OS, `AppIntentDelivery.Sender` pour chaque intent livré ; `Intent` reste null pour un lancement simple. | ADR Kazo 0253 §1 |
+| 341 | `Desktop` ou `App` | **A** : l'OS garde la liste de ses apps de surface (`org.kazoos.desktop`, `org.kazoos.file-explorer`) ; une demande venue d'elles est `Desktop`, toute autre est `App`. | 246 A |
+| 342 | `AppId` de l'hôte et du système | **A** : `Desktop:org.kazoos.shell` (menu Démarrer, barre des tâches, écran mobile, démarrage du bureau) ; `System:org.kazoos.system` (démarrage automatique, services, app web, `?autolaunch=`). |  |
+| 343 | Lignes de syslog | **A** : chaque lancement, sauf une commande lancée par un shell sans programme ; `./x.exe` est journalisé, `ls` ne l'est pas. | ADR Kazo 0253 §2 |
+| 344 | `ExecuteCommandIntent` | **A** : `Shell` avec l'id de l'app qui a demandé. |  |
+| 345 | Sorte d'expéditeur dans le journal de l'usager | **A** : propriété `sender-kind` (`app`, `shell`, `desktop`, `notification`, `system`) à côté de `sender`. | ADR Kazo 0254 |
