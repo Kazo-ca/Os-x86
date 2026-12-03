@@ -1,4 +1,4 @@
-# Jalon 0 — où on en est (2026-12-02)
+# Jalon 0 — où on en est (2026-12-03)
 
 **Repris le 2026-11-14**, après une pause du 12 au 14 novembre. Les sessions de travail tournent sur Opus 5.5 ; Fable est réservé aux analyses.
 
@@ -61,7 +61,7 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 
 - **Kazo 3.6.1** : publiée le 2026-12-01 ; Os-x86 et BoxedWine l'épinglent (voir « Fait »).
   - L'issue Kazo #642 reste ouverte : la PR ne la ferme pas d'elle-même.
-- **Kazo 0253**, expéditeur marqué ([série 37](serie-37-envoyee.md), 340 à 345 A) : code en cours dans la session Kazo du chantier 27 (branche `feature/27-marked-sender`), puis PR vers `feature/base`.
+- **Kazo 0253**, expéditeur marqué ([série 37](serie-37-envoyee.md), 340 à 345 A) : PR Kazo-ca/Os#648 vers `feature/base` (ADR d'ajustement 0291 ; prochain ADR libre 0292), CI en cours ; aucun échec de test nouveau par rapport à `feature/base`. À fusionner par toi quand la CI est verte.
 
 ## Reste à faire
 
