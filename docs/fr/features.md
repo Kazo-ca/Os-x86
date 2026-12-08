@@ -35,3 +35,5 @@ Tenu à chaque PR (plan, section 12). Les numéros entre parenthèses renvoient 
 ## Prévues
 
 Jalons 1 à 4 du [plan](../conception/plan-2026-11-11.md), section 8 : BoxedWine et administration complètes, Linux et DOS graphiques, son, entrées, Windows graphique (J3), fin de V1.
+
+Android (série `android/base`, [plan Android](plan-android.md), ADR [0001](adr/0001-second-engine-unkernel.md) à [0004](adr/0004-unkernel-guest-network.md), proposés) : unkernel comme second moteur (Linux aarch64, et programmes x86-64 par box64 ou qemu-user), une session d'écran générique dans `Ix86`, l'import d'une image choisie sur l'ordinateur de l'usager, le réseau des invités unkernel par le relais, et une app Android à part qui affiche Android 17 (LineageOS 24) dans une fenêtre de Kazo OS.
