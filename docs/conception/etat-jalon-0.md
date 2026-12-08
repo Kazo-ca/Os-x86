@@ -1,4 +1,4 @@
-# Jalon 0 — où on en est (2026-12-07)
+# Jalon 0 — où on en est (2026-12-08)
 
 **Repris le 2026-11-14**, après une pause du 12 au 14 novembre. Les sessions de travail tournent sur Opus 5.5 ; Fable est réservé aux analyses.
 
@@ -62,7 +62,7 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 
 - **Kazo 3.6.1** : publiée le 2026-12-01 ; Os-x86 et BoxedWine l'épinglent (voir « Fait »).
   - L'issue Kazo #642 reste ouverte : la PR ne la ferme pas d'elle-même.
-- **Kazo 0255**, relais des identités et décisions d'une Feature : chantier 28, lancé le 2026-12-07 dans une session Kazo (questions d'abord, puis code et PR vers `feature/base`).
+- **Kazo 0255**, relais des identités et décisions d'une Feature ([série 38](serie-38-envoyee.md), 350 à 359 A) : PR Kazo-ca/Os#649 vers `feature/base` (ADR d'ajustement 0292 ; prochain ADR libre 0293), CI en cours ; tests unitaires : aucun échec nouveau par rapport à `feature/base`, E2E en cours de comparaison. À fusionner par toi quand la CI est verte.
 
 ## Reste à faire
 

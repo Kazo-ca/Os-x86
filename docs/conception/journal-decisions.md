@@ -694,3 +694,18 @@ Série 37 (340 à 345, [serie-37-envoyee.md](serie-37-envoyee.md), expéditeur m
 | 343 | Lignes de syslog | **A** : chaque lancement, sauf une commande lancée par un shell sans programme ; `./x.exe` est journalisé, `ls` ne l'est pas. | ADR Kazo 0253 §2 |
 | 344 | `ExecuteCommandIntent` | **A** : `Shell` avec l'id de l'app qui a demandé. |  |
 | 345 | Sorte d'expéditeur dans le journal de l'usager | **A** : propriété `sender-kind` (`app`, `shell`, `desktop`, `notification`, `system`) à côté de `sender`. | ADR Kazo 0254 |
+
+Série 38 (350 à 359, [serie-38-envoyee.md](serie-38-envoyee.md), relais d'une Feature, code de l'ADR Kazo 0255), posée le 2026-12-07 par la session Kazo du chantier 28. Réponse du même jour : « ok, toutes en A ». L'ADR d'ajustement Kazo 0292 les consigne.
+
+| # | Sujet | Décision | Remplace ou précise |
+|---|---|---|---|
+| 350 | « Réservé aux Features » | **A** : l'OS vérifie Feature + `network.real.access` ; le serveur exige l'accord de l'app avant d'accepter une identité. | ADR Kazo 0233 |
+| 351 | API des décisions | **A** : `KazoRelayIdentities.DecideAsync` et `RevokeAsync`, envoyés tout de suite au serveur ; l'OS ne garde rien ; la Feature renvoie ses règles sur `4004`. | ADR Kazo 0255, D23 |
+| 352 | Rangement au serveur | **A** : `SyncRecords`, domaine réservé `proxy-identities`, sans changement de schéma. | ADR Kazo 0255 |
+| 353 | Durées `Session` et `ProgramEnd` | **A** : date limite obligatoire, plafonnée à 24 h ; `Always` sans date. | |
+| 354 | IPv6 | **A** : IPv6 littérale refusée ; pour un nom, réponses IPv4 seulement, refus s'il n'y en a pas. | 174 A |
+| 355 | UDP | **A** : UDP 53 bloqué ; le reste suit la politique des apps. | 174 A |
+| 356 | Clé de `MaxStreams` | **A** : appareil, app et identité, en mémoire. | |
+| 357 | Portée `host:port` | **A** : nom exact sans casse, port exact, `Any`, 64 entrées au plus. | |
+| 358 | Erreurs d'un refus | **A** : `IdentityDenied` et `IdentityUndecided` au serveur, `RelayIdentityDenied` et `RelayIdentityUndecided` au SDK. | |
+| 359 | Journal de l'usager | **A** : Kazo fournit la route d'audit et `KazoRelayAudit.ReadAsync` ; Os-x86 écrit le journal de l'usager. | ADR Kazo 0254 |
