@@ -2,19 +2,23 @@
 
 # Plan: Android in Kazo OS through Os-x86
 
-Proposed on 2026-12-08. This plan follows the evaluation of
+Proposed and approved on 2026-12-08. This plan follows the evaluation of
 [wasmdroid](https://github.com/Aditya1404Sal/wasmdroid), which runs Android 17 (LineageOS 24) in a
-browser tab. It contains **no code**. The choices still open are asked to the user in the
-conversation, and listed in [section 7](#7-open-questions). The proposed ADRs are in
+browser tab. It contains **no code**. All its questions are answered (section 1). The ADRs are in
 [`adr/`](adr/README.md).
 
-## 1. Decisions already taken (2026-12-08)
+## 1. Decisions (2026-12-08)
 
 | # | Question | Answer |
 | --- | --- | --- |
 | A1 | How to bring Android into Kazo OS | **A**: unkernel becomes a second `IEngine` of Os-x86. A separate Android app uses it through `Ix86`, like BoxedWine. |
 | A2 | Next step | **B**: the plan and the ADRs straight away, without a measurement trial first. |
 | A3 | Hosting the images (about 1.5 GB) | **B**: Kazo hosts nothing and the OS downloads nothing. The app gives the download link, and the user picks the downloaded file at first start. |
+| A4 (Q4) | Shipping unkernel's wasm kernel (GPL-2.0) | **B**: the kernel (`default` and `android` variants) and the GL renderer are vendored in the Feature, which becomes "MIT AND GPL-2.0-only". |
+| A5 (Q5) | After the first start | **A**: a snapshot is kept in the VM's OPFS at shutdown and resumed at the next start; it is dropped when the engine or the image changes. |
+| A6 (Q6) | Order against the Os-x86 milestones | **A**: work items 2 to 5 run in parallel with milestones 0 and 1. The generic screen session is defined here, and BoxedWine takes it at J2. |
+| A7 (Q7) | The app's name | **A**: **Kazo Droid**, identifier `ca.kazo.droid`, repository `Kazo-ca/Os-App-Droid` ("Android" is a Google trademark). |
+| A8 (Q8) | Who builds and publishes the pack | **A**: the Os-App-Droid CI, in its GitHub releases, with the corresponding sources. |
 
 **A1 replaces decision 294 A** of 2026-11-18 ([series 26](../conception/serie-26-envoyee.md)):
 unkernel is no longer only watched. Trial E18 ([planned studies](../conception/etudes-prevues.md))
@@ -65,8 +69,8 @@ programs stay on v86.
 | **Kazo OS** | No change planned (see section 5). |
 | **Os-x86** (`ca.kazo.x86`) | Adds the unkernel engine ([ADR 0001](adr/0001-second-engine-unkernel.md)), a generic screen session in `Ix86` ([ADR 0002](adr/0002-generic-screen-session.md)), importing an image from the user's computer ([ADR 0003](adr/0003-images-brought-by-the-user.md)) and the network of unkernel guests through the relay ([ADR 0004](adr/0004-unkernel-guest-network.md)). Keeps its rules: per-user VMs, memory budget, `x86:vm-manager` role, admin pages, journal. Still **no VM window** (decision 106). |
 | **`Os-x86.Interface`** | Stays generic: it names neither Android nor Wine (decision 29 C). It gains the screen session and a program's standard input. |
-| **Android app** (name to choose, Q7) | An ordinary Kazo app, like BoxedWine. It shows Android's screen in its window, with touch, keyboard, sound and the Back, Home and Recents buttons. It guides the first start ("download here, then pick the file"). It installs `.apk` files (double-click in the File Explorer, through an association). It depends on Os-x86 (required dependency, Kazo ADR 0248). |
-| **Android pack** | A file the user downloads. It holds unkernel's Android kernel (wasm), the GL renderer (wasm), `android.erofs` and a manifest with the checksums. It is built by a CI and published with its sources (Q8). |
+| **Kazo Droid** (`ca.kazo.droid`, repository `Kazo-ca/Os-App-Droid`, A7) | An ordinary Kazo app, like BoxedWine. It shows Android's screen in its window, with touch, keyboard, sound and the Back, Home and Recents buttons. It guides the first start ("download here, then pick the file"). It installs `.apk` files (double-click in the File Explorer, through an association). It depends on Os-x86 (required dependency, Kazo ADR 0248). |
+| **Android pack** | A file the user downloads. It holds `android.erofs` and a manifest with the checksums. The Android kernel and the GL renderer are in the Feature (A4). It is built by the Os-App-Droid CI and published in its releases with the sources (A8). |
 
 **First start:**
 
@@ -79,8 +83,8 @@ programs stay on v86.
    session (ADR 0002).
 5. Os-x86 starts unkernel in a Web Worker, with the image read-only and the VM's data disk in the
    OPFS. The network goes through the relay when the Kazo server is there (ADR 0004).
-6. Android's home screen shows after about a minute from cold. Later starts depend on Q5 (a
-   snapshot, or a cold boot every time).
+6. Android's home screen shows after about a minute from cold. At shutdown a snapshot is kept:
+   later starts resume it in a few seconds (A5).
 
 ## 4. Work items (Os-x86 series `android/base`, then the app's repository)
 
@@ -90,18 +94,18 @@ thread, one `android/<n>-<topic>` branch, one PR to `android/base`.
 | # | Work item | Repository | Content | Demonstration |
 | --- | --- | --- | --- | --- |
 | 1 | Plan and ADRs | Os-x86 | This document, ADRs 0001 to 0004 | Review |
-| 2 | unkernel engine | Os-x86 | MIT SDK vendored and pinned (a tool like `tools/v86/`), `UnkernelEngine : IEngine`, worker, consoles, states, memory budget, JSPI detection; aarch64 Alpine test image; the measurements of trial E18. x64 step bench: an x86-64 program through qemu-user or box64, compared with v86. | `x86 shell` on an unkernel Alpine VM; `guest` test |
+| 2 | unkernel engine | Os-x86 | MIT SDK, kernel (`default` and `android` variants) and GL renderer vendored and pinned in the Feature, with their sources and the "MIT AND GPL-2.0-only" notice (A4, a tool like `tools/v86/`); Feature package size checked (64 MiB at most); `UnkernelEngine : IEngine`, worker, consoles, states, memory budget, JSPI detection; aarch64 Alpine test image; the measurements of trial E18. x64 step bench: an x86-64 program through qemu-user or box64, compared with v86. | `x86 shell` on an unkernel Alpine VM; `guest` test |
 | 3 | Image import | Os-x86 | Import of a `File` picked by the user into `osx86/images/` (streamed read, SHA-256 per chunk, quota checked first, start over on failure), `unkernel` pack type in the manifest, per-VM data disk in the OPFS | 1 GB import checked; an altered file refused |
 | 4 | Network | Os-x86 | unkernel's network wired to the Os-x86 gateway: identity per flow, rules, permission window, journal, Kazo relay (Kazo ADR 0255) | A web page in the guest; "Refuse" blocks |
 | 5 | Screen session | Os-x86 | `Ix86.OpenScreenAsync`: canvas, GPU (virgl on WebGL2), touch, keyboard, wheel, per-VM sound volume and mute, size and density; a program's standard input (for `cmd package install`) | A test app shows the screen of an unkernel VM |
-| 6 | New app repository | App | Repository created from the user's PC (a cloud thread cannot create one), `Os-AppTemplate` model, Kazo OS submodule, unkernel fork submodule | Green CI |
-| 7 | Android pack | App (per Q8) | CI that builds the Android kernel, the GL renderer and `android.erofs` from the pinned fork (Linux, root, loop mounts), then publishes the pack and its corresponding sources (GPL: kernel, BusyBox, LineageOS, F-Droid apps) | Pack published and verifiable |
-| 8 | Android app | App | Window, first-start wizard, screen, touch, buttons, sound, `.apk` install, a clear message in unsupported browsers | Android to its home screen in Kazo OS; an APK installed by double-click |
-| 9 | Snapshot (per Q5) | Os-x86 and app | unkernel's `vm.snapshot` in the VM's OPFS, restored at start, dropped when the engine or the image changes (like v86's saved state, plan §13) | Second start in a few seconds |
+| 6 | New repository `Kazo-ca/Os-App-Droid` | App | Repository created from the user's PC (a cloud thread cannot create one), `Os-AppTemplate` model, Kazo OS submodule, unkernel fork submodule | Green CI |
+| 7 | Android pack | App (A8) | CI that builds `android.erofs` from the pinned fork (Linux, root, loop mounts), then publishes the pack and its corresponding sources (GPL: kernel, BusyBox, LineageOS, F-Droid apps) | Pack published and verifiable |
+| 8 | Kazo Droid app | App | Window, first-start wizard, screen, touch, buttons, sound, `.apk` install, a clear message in unsupported browsers | Android to its home screen in Kazo OS; an APK installed by double-click |
+| 9 | Snapshot (A5) | Os-x86 and app | unkernel's `vm.snapshot` in the VM's OPFS, restored at start, dropped when the engine or the image changes (like v86's saved state, plan §13) | Second start in a few seconds |
 | 10 | Store | App and Os-AppMarketPlace | Listing, README = Store listing, "Try it" link, publication | App in the Store |
 
-Work items 2 to 5 can run in parallel after work item 1. Work item 8 depends on 3, 5 and 7. The
-order against the Os-x86 milestones is Q6.
+Work items 2 to 5 can run in parallel after work item 1. Work item 8 depends on 3, 5 and 7. Work items
+2 to 5 run in parallel with Os-x86 milestones 0 and 1 (A6).
 
 ## 5. Kazo OS: no ADR needed for now
 
@@ -127,18 +131,15 @@ order against the Os-x86 milestones is Q6.
   it, the VM runs on one CPU.
 - **Young projects.** wasmdroid is two days old and unkernel less than a month. We pin an exact
   commit, and every update is a PR of its own, as for v86.
-- **Licences.** See ADR 0001 (Q4) and the duty to publish the sources of the GPL parts next to the
-  pack (ADR 0003).
+- **Licences.** The Feature becomes "MIT AND GPL-2.0-only" (A4): the licence notice and the
+  kernel's sources come with every version of the Feature, in the Store too. The sources of the
+  image's GPL parts are published next to the pack (ADR 0003).
+- **Feature size.** The kernel, its Android variant and the GL renderer must fit with the rest in
+  64 MiB compressed. To measure in work item 2.
 - **Trademarks.** "Android" is a Google trademark, and "LineageOS" the name of a project that
-  protects it. The app's name is Q7.
+  protects it. Hence the name Kazo Droid (A7).
 
-## 7. Open questions
+## 7. Questions
 
-Asked in the conversation on 2026-12-08, with their context, choices and consequences. Nothing
-that depends on the answers has started.
-
-- **Q4**: how to ship unkernel's wasm kernel (GPL-2.0) next to Os-x86, which is MIT (ADR 0001).
-- **Q5**: cold boot every time, or keep a snapshot after the first start (work item 9).
-- **Q6**: the order of the work items against the Os-x86 milestones J1 and J2.
-- **Q7**: the app's name, identifier and repository.
-- **Q8**: who builds and publishes the Android pack the user downloads (ADR 0003).
+All asked and answered on 2026-12-08 (A1 to A8, section 1). Work item 1 is done when this PR is
+merged into `android/base`.

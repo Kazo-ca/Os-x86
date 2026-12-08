@@ -2,7 +2,7 @@
 
 # ADR 0002 — Une session d'écran générique dans `Ix86`
 
-**Statut :** proposée le 2026-12-08, pour l'app Android du [plan Android](../plan-android.md).
+**Statut :** acceptée le 2026-12-08, pour l'app Android du [plan Android](../plan-android.md).
 Elle servira aussi à BoxedWine au jalon J2 (Linux et DOS graphiques).
 
 ## Contexte

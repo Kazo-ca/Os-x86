@@ -8,9 +8,9 @@ of the design's numbered decisions is in [`../../conception/`](../../conception/
 
 | ADR | Title | Status |
 | --- | --- | --- |
-| [0001](0001-second-engine-unkernel.md) | A second engine: unkernel | Proposed (Q4 open) |
-| [0002](0002-generic-screen-session.md) | A generic screen session in `Ix86` | Proposed |
-| [0003](0003-images-brought-by-the-user.md) | Images brought by the user | Proposed (Q8 open) |
-| [0004](0004-unkernel-guest-network.md) | The network of unkernel guests | Proposed |
+| [0001](0001-second-engine-unkernel.md) | A second engine: unkernel | Accepted (Q4: B) |
+| [0002](0002-generic-screen-session.md) | A generic screen session in `Ix86` | Accepted |
+| [0003](0003-images-brought-by-the-user.md) | Images brought by the user | Accepted (Q8: A) |
+| [0004](0004-unkernel-guest-network.md) | The network of unkernel guests | Accepted |
 
 Next free number: **0005**.

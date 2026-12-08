@@ -2,19 +2,23 @@
 
 # Plan : Android dans Kazo OS par Os-x86
 
-Proposé le 2026-12-08. Ce plan fait suite à l'évaluation de
+Proposé et validé le 2026-12-08. Ce plan fait suite à l'évaluation de
 [wasmdroid](https://github.com/Aditya1404Sal/wasmdroid), qui fait tourner Android 17 (LineageOS 24)
-dans un onglet. Il ne contient **aucun code**. Les choix encore ouverts sont posés à l'usager dans
-la conversation, et rappelés à la [section 7](#7-questions-ouvertes). Les ADR proposées sont dans
-[`adr/`](adr/README.md).
+dans un onglet. Il ne contient **aucun code**. Toutes ses questions ont une réponse (section 1). Les ADR sont
+dans [`adr/`](adr/README.md).
 
-## 1. Décisions déjà prises (2026-12-08)
+## 1. Décisions (2026-12-08)
 
 | # | Question | Réponse |
 | --- | --- | --- |
 | A1 | Comment brancher Android dans Kazo OS | **A** : unkernel devient un second moteur `IEngine` d'Os-x86. Une app Android à part l'utilise par `Ix86`, comme BoxedWine. |
 | A2 | Prochaine étape | **B** : directement le plan et les ADR, sans essai de mesure préalable. |
 | A3 | Hébergement des images (environ 1,5 Go) | **B** : Kazo n'héberge rien et l'OS ne télécharge rien. L'app donne le lien de téléchargement, et l'usager choisit le fichier téléchargé au premier démarrage. |
+| A4 (Q4) | Livraison du noyau wasm (GPL-2.0) d'unkernel | **B** : le noyau (variantes `default` et `android`) et le rendu GL sont vendorisés dans la Feature, qui devient « MIT AND GPL-2.0-only ». |
+| A5 (Q5) | Après le premier démarrage | **A** : un instantané est gardé dans l'OPFS de la VM à l'arrêt et repris au démarrage suivant ; il est jeté si le moteur ou l'image change. |
+| A6 (Q6) | Ordre face aux jalons d'Os-x86 | **A** : les chantiers 2 à 5 avancent en parallèle des jalons 0 et 1. La session d'écran générique est définie ici, et BoxedWine la reprendra au J2. |
+| A7 (Q7) | Nom de l'app | **A** : **Kazo Droid**, identifiant `ca.kazo.droid`, dépôt `Kazo-ca/Os-App-Droid` (« Android » est une marque de Google). |
+| A8 (Q8) | Qui construit et publie le paquet | **A** : la CI d'Os-App-Droid, dans ses releases GitHub, avec les sources correspondantes. |
 
 **A1 remplace la décision 294 A** du 2026-11-18 ([série 26](../conception/serie-26-envoyee.md)) :
 unkernel n'est plus seulement en veille. L'essai E18
@@ -67,8 +71,8 @@ tourner ni Windows ni DOS : ces programmes restent sur v86.
 | **Kazo OS** | Aucun changement prévu (voir la section 5). |
 | **Os-x86** (`ca.kazo.x86`) | Ajoute le moteur unkernel ([ADR 0001](adr/0001-second-engine-unkernel.md)), une session d'écran générique dans `Ix86` ([ADR 0002](adr/0002-generic-screen-session.md)), l'import d'une image depuis l'ordinateur de l'usager ([ADR 0003](adr/0003-images-brought-by-the-user.md)) et le réseau des invités unkernel par le relais ([ADR 0004](adr/0004-unkernel-guest-network.md)). Garde ses règles : VM par usager, budget de mémoire, rôle `x86:vm-manager`, pages d'administration, journal. Toujours **aucune fenêtre de VM** (décision 106). |
 | **`Os-x86.Interface`** | Reste générique : il ne nomme ni Android ni Wine (décision 29 C). Il gagne la session d'écran et l'entrée standard d'un programme. |
-| **App Android** (nom à choisir, Q7) | Une app Kazo ordinaire, comme BoxedWine. Elle affiche l'écran d'Android dans sa fenêtre, avec le toucher, le clavier, le son et les boutons Retour, Accueil et Récents. Elle guide le premier démarrage (« télécharger ici, puis choisir le fichier »). Elle installe les `.apk` (double-clic dans l'Explorateur, par association). Elle dépend d'Os-x86 (dépendance obligatoire, ADR 0248 de Kazo). |
-| **Paquet Android** | Un fichier téléchargé par l'usager. Il contient le noyau Android d'unkernel (wasm), le rendu GL (wasm), `android.erofs` et un manifeste avec les empreintes. Il est construit par une CI et publié avec les sources (Q8). |
+| **Kazo Droid** (`ca.kazo.droid`, dépôt `Kazo-ca/Os-App-Droid`, A7) | Une app Kazo ordinaire, comme BoxedWine. Elle affiche l'écran d'Android dans sa fenêtre, avec le toucher, le clavier, le son et les boutons Retour, Accueil et Récents. Elle guide le premier démarrage (« télécharger ici, puis choisir le fichier »). Elle installe les `.apk` (double-clic dans l'Explorateur, par association). Elle dépend d'Os-x86 (dépendance obligatoire, ADR 0248 de Kazo). |
+| **Paquet Android** | Un fichier téléchargé par l'usager. Il contient `android.erofs` et un manifeste avec les empreintes. Le noyau Android et le rendu GL sont dans la Feature (A4). Il est construit par la CI d'Os-App-Droid et publié dans ses releases avec les sources (A8). |
 
 **Flux du premier démarrage :**
 
@@ -82,8 +86,8 @@ tourner ni Windows ni DOS : ces programmes restent sur v86.
 5. Os-x86 démarre unkernel dans un Web Worker, avec l'image en lecture seule et le disque de
    données de la VM dans l'OPFS. Le réseau passe par le relais quand le serveur Kazo est là
    (ADR 0004).
-6. L'écran d'accueil d'Android s'affiche après environ une minute à froid. Les démarrages
-   suivants dépendent de Q5 (instantané, ou démarrage à froid à chaque fois).
+6. L'écran d'accueil d'Android s'affiche après environ une minute à froid. À l'arrêt, un
+   instantané est gardé : les démarrages suivants le reprennent en quelques secondes (A5).
 
 ## 4. Chantiers (série `android/base` d'Os-x86, puis le dépôt de l'app)
 
@@ -93,18 +97,18 @@ un fil, une branche `android/<n>-<sujet>`, une PR vers `android/base`.
 | # | Chantier | Dépôt | Contenu | Démonstration |
 | --- | --- | --- | --- | --- |
 | 1 | Plan et ADR | Os-x86 | Ce document, ADR 0001 à 0004 | Revue |
-| 2 | Moteur unkernel | Os-x86 | SDK MIT vendorisé et épinglé (outil comme `tools/v86/`), `UnkernelEngine : IEngine`, worker, consoles, états, budget de mémoire, détection de JSPI ; image Alpine aarch64 de test ; mesures de l'essai E18. Banc du palier x64 : un programme x86-64 par qemu-user ou box64, comparé à v86. | `x86 shell` sur une VM unkernel Alpine ; test `guest` |
+| 2 | Moteur unkernel | Os-x86 | SDK MIT, noyau (variantes `default` et `android`) et rendu GL vendorisés et épinglés dans la Feature, avec leurs sources et l'avis « MIT AND GPL-2.0-only » (A4, outil comme `tools/v86/`) ; taille du paquet de la Feature vérifiée (64 Mio au plus) ; `UnkernelEngine : IEngine`, worker, consoles, états, budget de mémoire, détection de JSPI ; image Alpine aarch64 de test ; mesures de l'essai E18. Banc du palier x64 : un programme x86-64 par qemu-user ou box64, comparé à v86. | `x86 shell` sur une VM unkernel Alpine ; test `guest` |
 | 3 | Import d'image | Os-x86 | Import d'un `File` choisi par l'usager vers `osx86/images/` (lecture en flux, SHA-256 par morceau, quota vérifié avant, recommencer en cas d'échec), type de paquet `unkernel` dans le manifeste, disque de données par VM dans l'OPFS | Import de 1 Go vérifié ; refus d'un fichier altéré |
 | 4 | Réseau | Os-x86 | Réseau d'unkernel branché sur la passerelle d'Os-x86 : identité par flux, règles, fenêtre de permission, journal, relais de Kazo (ADR 0255 de Kazo) | Une page web dans l'invité ; « Refuser » bloque |
 | 5 | Session d'écran | Os-x86 | `Ix86.OpenScreenAsync` : canevas, GPU (virgl sur WebGL2), toucher, clavier, molette, son avec volume et muet par VM, taille et densité ; entrée standard d'un programme (pour `cmd package install`) | Une app de test affiche l'écran d'une VM unkernel |
-| 6 | Nouveau dépôt de l'app | App | Dépôt créé depuis le PC de l'usager (un fil cloud ne peut pas créer de dépôt), modèle `Os-AppTemplate`, sous-module Kazo OS, sous-module du fork unkernel | CI verte |
-| 7 | Paquet Android | App (selon Q8) | CI qui construit le noyau Android, le rendu GL et `android.erofs` depuis le fork épinglé (Linux, root, montages en boucle), puis publie le paquet et les sources correspondantes (GPL : noyau, BusyBox, LineageOS, apps F-Droid) | Paquet publié et vérifiable |
-| 8 | App Android | App | Fenêtre, assistant du premier démarrage, écran, toucher, boutons, son, installation des `.apk`, message clair dans les navigateurs non pris en charge | Android jusqu'à l'écran d'accueil dans Kazo OS ; un APK installé par double-clic |
-| 9 | Instantané (selon Q5) | Os-x86 et app | `vm.snapshot` d'unkernel dans l'OPFS de la VM, restauré au démarrage, jeté quand le moteur ou l'image change (comme l'état de veille de v86, plan §13) | Second démarrage en quelques secondes |
+| 6 | Nouveau dépôt `Kazo-ca/Os-App-Droid` | App | Dépôt créé depuis le PC de l'usager (un fil cloud ne peut pas créer de dépôt), modèle `Os-AppTemplate`, sous-module Kazo OS, sous-module du fork unkernel | CI verte |
+| 7 | Paquet Android | App (A8) | CI qui construit `android.erofs` depuis le fork épinglé (Linux, root, montages en boucle), puis publie le paquet et les sources correspondantes (GPL : noyau, BusyBox, LineageOS, apps F-Droid) | Paquet publié et vérifiable |
+| 8 | App Kazo Droid | App | Fenêtre, assistant du premier démarrage, écran, toucher, boutons, son, installation des `.apk`, message clair dans les navigateurs non pris en charge | Android jusqu'à l'écran d'accueil dans Kazo OS ; un APK installé par double-clic |
+| 9 | Instantané (A5) | Os-x86 et app | `vm.snapshot` d'unkernel dans l'OPFS de la VM, restauré au démarrage, jeté quand le moteur ou l'image change (comme l'état de veille de v86, plan §13) | Second démarrage en quelques secondes |
 | 10 | Store | App et Os-AppMarketPlace | Fiche, README = fiche du Store, lien « Essayer », publication | App dans le Store |
 
 Les chantiers 2 à 5 peuvent avancer en parallèle après le chantier 1. Le chantier 8 dépend de 3,
-5 et 7. L'ordre face aux jalons d'Os-x86 est la Q6.
+5 et 7. Les chantiers 2 à 5 avancent en parallèle des jalons 0 et 1 d'Os-x86 (A6).
 
 ## 5. Kazo OS : aucune ADR nécessaire pour l'instant
 
@@ -131,20 +135,15 @@ Les chantiers 2 à 5 peuvent avancer en parallèle après le chantier 1. Le chan
   Sans elle, la VM tourne sur un seul processeur.
 - **Jeunesse du projet.** wasmdroid a deux jours et unkernel moins d'un mois. On épingle un commit
   précis, et chaque mise à jour se fait par une PR à part, comme pour v86.
-- **Licences.** Voir l'ADR 0001 (Q4) et l'obligation de publier les sources des parties GPL à
-  côté du paquet (ADR 0003).
+- **Licences.** La Feature devient « MIT AND GPL-2.0-only » (A4) : l'avis de licence et les
+  sources du noyau accompagnent chaque version de la Feature, dans le Store aussi. Les sources des
+  parties GPL de l'image sont publiées à côté du paquet (ADR 0003).
+- **Taille de la Feature.** Le noyau, sa variante Android et le rendu GL doivent tenir avec le
+  reste dans 64 Mio compressés. À mesurer au chantier 2.
 - **Marques.** « Android » est une marque de Google, et « LineageOS » le nom d'un projet qui le
-  protège. Le nom de l'app est la Q7.
+  protège. D'où le nom Kazo Droid (A7).
 
-## 7. Questions ouvertes
+## 7. Questions
 
-Posées dans la conversation le 2026-12-08, avec leur contexte, leurs choix et leurs conséquences.
-Rien de ce qui dépend des réponses n'est commencé.
-
-- **Q4** : comment livrer le noyau wasm (GPL-2.0) d'unkernel, à côté d'Os-x86 qui est MIT
-  (ADR 0001).
-- **Q5** : démarrer à froid à chaque fois, ou garder un instantané après le premier démarrage
-  (chantier 9).
-- **Q6** : l'ordre des chantiers face aux jalons J1 et J2 d'Os-x86.
-- **Q7** : le nom, l'identifiant et le dépôt de l'app.
-- **Q8** : qui construit et publie le paquet Android que l'usager télécharge (ADR 0003).
+Toutes posées et répondues le 2026-12-08 (A1 à A8, section 1). Le chantier 1 est terminé quand
+cette PR est fusionnée dans `android/base`.

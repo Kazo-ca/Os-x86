@@ -2,13 +2,12 @@
 
 # ADR 0003 — Images brought by the user
 
-**Status:** proposed on 2026-12-08. The principle is decided (A3 of the
-[Android plan](../android-plan.md)); the place of publication waits for the answer to **Q8**.
+**Status:** accepted on 2026-12-08 (A3 and A8 of the [Android plan](../android-plan.md); Q8: A).
 
 ## Context
 
-- The Android pack weighs about 1 GB: the Android kernel and the GL renderer (wasm), plus
-  `android.erofs` (900 MB). That is far beyond a `.kazoapp` package (64 MiB) and a Kazo file
+- The Android pack weighs about 900 MB: `android.erofs`. The Android kernel and the GL renderer are
+  in the Feature (ADR 0001, Q4: B). That is far beyond a `.kazoapp` package (64 MiB) and a Kazo file
   (128 MiB, Kazo ADR 0245).
 - The Os-x86 v86 images are downloaded by the storage worker, from R2 (decision 202), with a
   manifest, a SHA-256 per 32 MiB chunk and resume (work item 3).
@@ -40,12 +39,12 @@
 5. **Sources**: the link's page also gives the corresponding sources and the list of licences, as
    for our v86 images (plan of 2026-11-11, §12).
 
-## Q8 — Who builds and publishes the Android pack?
+## Q8 — Who builds and publishes the Android pack? Answer: A
 
 > The pack is built from the pinned unkernel fork (Linux, root, loop mounts, about 1.1 GB of
 > inputs). A GitHub release accepts a file up to 2 GiB, and a download by hand needs no CORS.
 
-- **A) ✨(Recommended)** The **app repository's** CI builds the pack and publishes it in its GitHub
+- **A) Chosen on 2026-12-08.** The **app repository's** (`Kazo-ca/Os-App-Droid`) CI builds the pack and publishes it in its GitHub
   releases, with the sources. The app and its pack go together, and the app's link points to its
   own release.
 - **B)** The **Os-x86** CI builds and publishes it, next to the recipes of its other images. All

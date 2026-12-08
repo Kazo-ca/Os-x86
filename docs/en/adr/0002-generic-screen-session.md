@@ -2,7 +2,7 @@
 
 # ADR 0002 — A generic screen session in `Ix86`
 
-**Status:** proposed on 2026-12-08, for the Android app of the [Android plan](../android-plan.md).
+**Status:** accepted on 2026-12-08, for the Android app of the [Android plan](../android-plan.md).
 It will also serve BoxedWine at milestone J2 (graphical Linux and DOS).
 
 ## Context

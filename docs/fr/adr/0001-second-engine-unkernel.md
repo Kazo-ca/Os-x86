@@ -2,8 +2,7 @@
 
 # ADR 0001 — Un second moteur : unkernel
 
-**Statut :** proposée le 2026-12-08. Le principe est décidé (A1 du
-[plan Android](../plan-android.md)) ; la livraison du noyau attend la réponse à la **Q4**.
+**Statut :** acceptée le 2026-12-08 (A1 et A4 du [plan Android](../plan-android.md) ; Q4 : B).
 
 ## Contexte
 
@@ -43,20 +42,25 @@
 7. **Pas d'agent Os-x86 dans ces invités.** L'agent invité est un programme i386 (chantier 5).
    Sur unkernel, les programmes et les consoles passent par le serveur de terminaux du noyau
    (`kwbox tty`, `exec` et `spawn` du SDK), derrière la même interface `IVmConsole`.
-8. **Ni Windows ni DOS** sur ce moteur : la détection d'un programme (décision 162) continue de
+8. **Le noyau est vendorisé dans la Feature** (Q4 : B). `unkernel.wasm`, sa variante Android
+   et le rendu GL (`virgl.wasm`) sont dans `src/OsX86.Feature/wwwroot/unkernel/`, avec leur
+   `LICENSE` (GPL-2.0), `THIRD-PARTY.md` et l'adresse exacte de leurs sources (commit du fork).
+   Le paquet de la Feature est publié sous « MIT AND GPL-2.0-only », et sa fiche du Store le dit.
+   Le reste du dépôt reste MIT.
+9. **Ni Windows ni DOS** sur ce moteur : la détection d'un programme (décision 162) continue de
    les envoyer vers v86.
 
-## Q4 — Comment livrer le noyau wasm (GPL-2.0) ?
+## Q4 — Comment livrer le noyau wasm (GPL-2.0) ? Réponse : B
 
 > `unkernel.wasm` (et sa variante Android) est un programme GPL-2.0. Le SDK MIT le charge et
 > appelle ses fonctions exportées. Os-x86 est MIT.
 
-- **A) ✨(Recommandé)** Le noyau est un **fichier d'image**, jamais dans le paquet `.kazoapp`
+- **A) (Recommandé, non retenu)** Le noyau est un **fichier d'image**, jamais dans le paquet `.kazoapp`
   d'Os-x86. Il est livré dans le paquet d'image (pour Android : le paquet que l'usager
   télécharge, ADR 0003 ; pour Alpine : l'image de test), avec ses sources au même endroit. Le
   dépôt Os-x86 ne contient que le SDK MIT. C'est la même règle que pour le noyau Linux de nos
   images v86.
-- **B)** Le noyau est vendorisé dans la Feature, qui devient « MIT AND GPL-2.0-only » comme le
+- **B) Retenu le 2026-12-08.** Le noyau est vendorisé dans la Feature, qui devient « MIT AND GPL-2.0-only » comme le
   paquet npm. C'est plus simple à livrer, mais toute la Feature est publiée sous une licence
   mixte, et l'avis de licence et l'offre de sources doivent la suivre dans le Store.
 - **C)** Un projet séparé `OsX86.Engine.Unkernel` sous GPL-2.0, chargé comme bibliothèque

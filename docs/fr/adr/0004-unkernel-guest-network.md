@@ -2,7 +2,7 @@
 
 # ADR 0004 — Le réseau des invités unkernel
 
-**Statut :** proposée le 2026-12-08, pour le [plan Android](../plan-android.md).
+**Statut :** acceptée le 2026-12-08, pour le [plan Android](../plan-android.md).
 
 ## Contexte
 

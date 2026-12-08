@@ -2,13 +2,12 @@
 
 # ADR 0003 — Images apportées par l'usager
 
-**Statut :** proposée le 2026-12-08. Le principe est décidé (A3 du
-[plan Android](../plan-android.md)) ; le lieu de publication attend la réponse à la **Q8**.
+**Statut :** acceptée le 2026-12-08 (A3 et A8 du [plan Android](../plan-android.md) ; Q8 : A).
 
 ## Contexte
 
-- Le paquet Android pèse environ 1 Go : le noyau Android et le rendu GL (wasm), plus
-  `android.erofs` (900 Mo). C'est bien au-delà d'un paquet `.kazoapp` (64 Mio) et d'un fichier de
+- Le paquet Android pèse environ 900 Mo : `android.erofs`. Le noyau Android et le rendu GL sont
+  dans la Feature (ADR 0001, Q4 : B). C'est bien au-delà d'un paquet `.kazoapp` (64 Mio) et d'un fichier de
   Kazo (128 Mio, ADR 0245 de Kazo).
 - Les images v86 d'Os-x86 sont téléchargées par le worker de stockage, depuis R2 (décision 202),
   avec un manifeste, un SHA-256 par morceau de 32 Mio et une reprise (chantier 3).
@@ -41,13 +40,13 @@
 5. **Sources** : la page du lien donne aussi les sources correspondantes et la liste des
    licences, comme pour nos images v86 (plan du 2026-11-11, §12).
 
-## Q8 — Qui construit et publie le paquet Android ?
+## Q8 — Qui construit et publie le paquet Android ? Réponse : A
 
 > Le paquet est construit depuis le fork unkernel épinglé (Linux, root, montages en boucle,
 > environ 1,1 Go d'entrées). Une release GitHub accepte un fichier jusqu'à 2 Gio, et le
 > téléchargement à la main n'a pas besoin de CORS.
 
-- **A) ✨(Recommandé)** La CI du **dépôt de l'app** construit le paquet et le publie dans ses
+- **A) Retenu le 2026-12-08.** La CI du **dépôt de l'app** (`Kazo-ca/Os-App-Droid`) construit le paquet et le publie dans ses
   releases GitHub, avec les sources. L'app et son paquet vont ensemble, et le lien de l'app
   pointe sur sa propre release.
 - **B)** La CI d'**Os-x86** le construit et le publie, à côté des recettes de ses autres images.

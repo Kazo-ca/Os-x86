@@ -2,8 +2,7 @@
 
 # ADR 0001 — A second engine: unkernel
 
-**Status:** proposed on 2026-12-08. The principle is decided (A1 of the
-[Android plan](../android-plan.md)); how the kernel ships waits for the answer to **Q4**.
+**Status:** accepted on 2026-12-08 (A1 and A4 of the [Android plan](../android-plan.md); Q4: B).
 
 ## Context
 
@@ -41,19 +40,24 @@
 7. **No Os-x86 agent in these guests.** The guest agent is an i386 program (work item 5). On
    unkernel, programs and consoles go through the kernel's terminal server (`kwbox tty`, the SDK's
    `exec` and `spawn`), behind the same `IVmConsole` interface.
-8. **Neither Windows nor DOS** on this engine: program detection (decision 162) keeps sending them
+8. **The kernel is vendored in the Feature** (Q4: B). `unkernel.wasm`, its Android variant and
+   the GL renderer (`virgl.wasm`) are in `src/OsX86.Feature/wwwroot/unkernel/`, with their
+   `LICENSE` (GPL-2.0), `THIRD-PARTY.md` and the exact address of their sources (fork commit).
+   The Feature package is published under "MIT AND GPL-2.0-only", and its Store listing says so.
+   The rest of the repository stays MIT.
+9. **Neither Windows nor DOS** on this engine: program detection (decision 162) keeps sending them
    to v86.
 
-## Q4 — How to ship the wasm kernel (GPL-2.0)?
+## Q4 — How to ship the wasm kernel (GPL-2.0)? Answer: B
 
 > `unkernel.wasm` (and its Android variant) is a GPL-2.0 program. The MIT SDK loads it and calls
 > its exported functions. Os-x86 is MIT.
 
-- **A) ✨(Recommended)** The kernel is an **image file**, never in the Os-x86 `.kazoapp` package.
+- **A) (Recommended, not chosen)** The kernel is an **image file**, never in the Os-x86 `.kazoapp` package.
   It ships in the image pack (for Android: the pack the user downloads, ADR 0003; for Alpine: the
   test image), with its sources in the same place. The Os-x86 repository holds only the MIT SDK.
   It is the same rule as for the Linux kernel of our v86 images.
-- **B)** The kernel is vendored in the Feature, which becomes "MIT AND GPL-2.0-only" like the npm
+- **B) Chosen on 2026-12-08.** The kernel is vendored in the Feature, which becomes "MIT AND GPL-2.0-only" like the npm
   package. Simpler to ship, but the whole Feature is published under a mixed licence, and the
   licence notice and the source offer must follow it in the Store.
 - **C)** A separate `OsX86.Engine.Unkernel` project under GPL-2.0, loaded as a shared library

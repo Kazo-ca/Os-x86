@@ -2,7 +2,7 @@
 
 # ADR 0004 — The network of unkernel guests
 
-**Status:** proposed on 2026-12-08, for the [Android plan](../android-plan.md).
+**Status:** accepted on 2026-12-08, for the [Android plan](../android-plan.md).
 
 ## Context
 
