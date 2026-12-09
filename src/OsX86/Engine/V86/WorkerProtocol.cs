@@ -300,6 +300,60 @@ internal sealed class NetCommand
     public required string[] Frames { get; init; }
 }
 
+/// <summary>The <c>screen-input</c> command: whether the window's keys and pointer reach the guest (ADR 0002).</summary>
+internal sealed class ScreenInputCommand
+{
+    /// <summary>Always <c>screen-input</c>.</summary>
+    public string Type { get; } = "screen-input";
+
+    /// <summary>Whether the input is on.</summary>
+    public required bool Enabled { get; init; }
+}
+
+/// <summary>The <c>pointer</c> command: one pointer event of the screen, in guest pixels (ADR 0002).</summary>
+internal sealed class PointerCommand
+{
+    /// <summary>Always <c>pointer</c>.</summary>
+    public string Type { get; } = "pointer";
+
+    /// <summary><c>down</c>, <c>move</c>, <c>up</c>, <c>cancel</c> or <c>wheel</c>.</summary>
+    public required string Action { get; init; }
+
+    /// <summary><c>mouse</c>, <c>touch</c> or <c>pen</c>.</summary>
+    public required string Kind { get; init; }
+
+    /// <summary>The finger, 0 to 9.</summary>
+    public int Id { get; init; }
+
+    /// <summary>The horizontal position.</summary>
+    public double X { get; init; }
+
+    /// <summary>The vertical position.</summary>
+    public double Y { get; init; }
+
+    /// <summary>The buttons held after the event: 1 main, 2 secondary, 4 middle.</summary>
+    public int Buttons { get; init; }
+
+    /// <summary>The horizontal wheel steps.</summary>
+    public double WheelX { get; init; }
+
+    /// <summary>The vertical wheel steps (positive: down the page).</summary>
+    public double WheelY { get; init; }
+
+    /// <summary>The command of an event.</summary>
+    public static PointerCommand From(OsX86.Interface.PointerInput input) => new()
+    {
+        Action = input.Action.ToString().ToLowerInvariant(),
+        Kind = input.Kind.ToString().ToLowerInvariant(),
+        Id = input.PointerId,
+        X = input.X,
+        Y = input.Y,
+        Buttons = (int)input.Buttons,
+        WheelX = input.WheelX,
+        WheelY = input.WheelY,
+    };
+}
+
 /// <summary>Source-generated JSON for the protocol (the library is trimmed in Kazo OS).</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(WorkerMessage))]
@@ -308,6 +362,8 @@ internal sealed class NetCommand
 [JsonSerializable(typeof(WriteCommand))]
 [JsonSerializable(typeof(KeysCommand))]
 [JsonSerializable(typeof(NetCommand))]
+[JsonSerializable(typeof(ScreenInputCommand))]
+[JsonSerializable(typeof(PointerCommand))]
 internal sealed partial class WorkerJsonContext : JsonSerializerContext
 {
 }
@@ -338,6 +394,10 @@ internal static class WorkerProtocol
     public static string Keys(IReadOnlyList<byte> codes) => Serialize(new KeysCommand { Codes = [.. codes.Select(static code => (int)code)] }, WorkerJsonContext.Default.KeysCommand);
 
     public static string Net(IReadOnlyList<byte[]> frames) => Serialize(new NetCommand { Frames = [.. frames.Select(static frame => Convert.ToBase64String(frame))] }, WorkerJsonContext.Default.NetCommand);
+
+    public static string ScreenInput(bool enabled) => Serialize(new ScreenInputCommand { Enabled = enabled }, WorkerJsonContext.Default.ScreenInputCommand);
+
+    public static string Pointer(OsX86.Interface.PointerInput input) => Serialize(PointerCommand.From(input), WorkerJsonContext.Default.PointerCommand);
 
     public static string QueryDisks() => Serialize(new SimpleCommand("query-disks"));
 

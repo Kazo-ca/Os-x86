@@ -208,6 +208,10 @@ public sealed partial class VmManager : IAsyncDisposable
     public async ValueTask<IVmConsole> OpenConsoleAsync(Guid userId, Guid vmId, VmConsoleOptions options, CancellationToken cancellationToken) =>
         await (await GetInstanceAsync(userId, vmId, cancellationToken).ConfigureAwait(false)).OpenConsoleAsync(options, cancellationToken).ConfigureAwait(false);
 
+    /// <summary>Opens the screen of a VM (ADR 0002; see <see cref="VmInstance.OpenScreenAsync"/>).</summary>
+    public async ValueTask<IVmScreen> OpenScreenAsync(Guid userId, Guid vmId, ScreenOptions options, CancellationToken cancellationToken) =>
+        await (await GetInstanceAsync(userId, vmId, cancellationToken).ConfigureAwait(false)).OpenScreenAsync(options, cancellationToken).ConfigureAwait(false);
+
     /// <summary>
     /// Refuses the start of <paramref name="starting"/> when the memory of the VMs starting or running
     /// plus its own would exceed the budget (165 A). The refusal names the caller's running VMs and

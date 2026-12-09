@@ -14,7 +14,7 @@ namespace OsX86.Tests.Vm;
 /// test fills and reads. For the DOS way (work item 11) it is a text-mode engine: its screen is what
 /// the test sets, the scancodes it receives are recorded, the serial lines are what the test sends.
 /// </summary>
-internal sealed class FakeEngine : IEngine, ITextModeEngine, INetworkEngine
+internal sealed partial class FakeEngine : IEngine, ITextModeEngine, INetworkEngine
 {
     private readonly List<byte[]> _framesSent = [];
 
@@ -194,7 +194,16 @@ internal sealed class FakeEngine : IEngine, ITextModeEngine, INetworkEngine
     public int ScreenReads { get; private set; }
 
     /// <summary>The guest changes its video mode.</summary>
-    public void RaiseScreenSize(int columns, int rows, int bitsPerPixel) => ScreenSizeChanged?.Invoke(this, new ScreenSizeChangedEventArgs(columns, rows, bitsPerPixel));
+    public void RaiseScreenSize(int columns, int rows, int bitsPerPixel)
+    {
+        var size = new ScreenSizeChangedEventArgs(columns, rows, bitsPerPixel);
+        lock (_lock)
+        {
+            _screenSize = size;
+        }
+
+        ScreenSizeChanged?.Invoke(this, size);
+    }
 
     public ValueTask<EngineTextScreen> ReadTextScreenAsync(CancellationToken cancellationToken)
     {
@@ -242,9 +251,25 @@ internal sealed class FakeEngine : IEngine, ITextModeEngine, INetworkEngine
         _ => throw new ArgumentException($"No port {id}.", nameof(id)),
     };
 
-    public ValueTask AttachDisplayAsync(object canvas, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+    public ValueTask AttachDisplayAsync(object canvas, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            Canvas = canvas;
+        }
 
-    public ValueTask DetachDisplayAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask DetachDisplayAsync(CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            Canvas = null;
+        }
+
+        return ValueTask.CompletedTask;
+    }
 
     public ValueTask DisposeAsync()
     {

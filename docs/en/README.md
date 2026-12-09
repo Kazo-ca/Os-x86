@@ -11,6 +11,7 @@
 | [`programs.md`](programs.md) | Prefixes, the detection of a program's type and its media types, `x86 detect`, `x86 prefix`, `x86 run`, the Wine session of a prefix, what `Ix86` adds; DOS programs in the terminal (FreeDOS VM, screen, keyboard and chords, graphical mode) |
 | [`network.md`](network.md) | The private network: per-user switch, address plan, network namespace per prefix and nftables, gateway and relay (identity per flow), rules and permission window, limits, journal, `x86 rules`, what waits for Kazo ADRs 0255 and 0246 |
 | [`vm.md`](vm.md) | VMs: per-user registry, lifecycle and grace, memory limit, agent watchdog, `.x86profile` profiles, the `x86 vm`, `x86 shell`, `x86 profile` commands and their exit codes, what `Ix86` exposes |
+| [`screen.md`](screen.md) | The screen session of a VM (`IVmScreen`): contract, one session per VM, pointer, keyboard, sound, capabilities; the v86 screen drawn in the worker |
 | [`engine.md`](engine.md) | The v86 engine in a Web Worker: `IEngine`, protocol, vendored v86 and patches, Alpine test image, tests, sources and licenses |
 | [`unkernel-engine.md`](unkernel-engine.md) | The unkernel engine (Linux compiled to WebAssembly, aarch64 programs): `UnkernelEngine`, worker and protocol, pty sessions, Alpine aarch64 image, budget, tests, limits |
 | [`android-plan.md`](android-plan.md) | The plan for Android in Kazo OS: unkernel as a second engine, the Kazo Droid app, an image brought by the user, work items and open questions |

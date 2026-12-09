@@ -82,6 +82,21 @@ public interface Ix86
     /// <exception cref="X86Exception"><see cref="X86ErrorCodes.ProgramNotSupported"/> (a DOS, Linux, windowed or 64-bit program, not yet), <see cref="X86ErrorCodes.PrefixNotFound"/>, <see cref="X86ErrorCodes.VmNotFound"/> or a start failure.</exception>
     /// <exception cref="VmMemoryBudgetExceededException">Starting the VM would exceed the memory budget (decision 165 A).</exception>
     ValueTask<IVmConsole> RunProgramAsync(ProgramRunOptions options, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Opens the screen of a VM for the caller's window (ADR 0002), starting the VM when needed: the
+    /// app attaches its canvas, sends the pointer and the keys, and sets the sound. Os-x86 opens no
+    /// window itself (decision 106). One screen per VM at a time; the screen is an application of the
+    /// VM (166 A), and disposing it releases the VM. Opening it needs the same rights as starting the
+    /// VM; another user's VM is never reachable (190 A).
+    /// </summary>
+    /// <param name="vmId">The VM.</param>
+    /// <param name="options">The size and density the window offers.</param>
+    /// <param name="cancellationToken">Cancels the wait, not the boot.</param>
+    /// <exception cref="ArgumentOutOfRangeException">An option is out of range (<see cref="ScreenOptions.Validate"/>).</exception>
+    /// <exception cref="X86Exception"><see cref="X86ErrorCodes.ScreenBusy"/>, <see cref="X86ErrorCodes.VmNotFound"/>, <see cref="X86ErrorCodes.EngineUnavailable"/> (an engine without a screen) or a start failure.</exception>
+    /// <exception cref="VmMemoryBudgetExceededException">Starting the VM would exceed the memory budget (decision 165 A).</exception>
+    ValueTask<IVmScreen> OpenScreenAsync(Guid vmId, ScreenOptions options, CancellationToken cancellationToken);
 }
 
 /// <summary>What a virtual machine runs (plan §1.1: one VM per kind and image in V1, decision 194 A).</summary>

@@ -4,9 +4,9 @@ namespace OsX86.Engine.V86;
 /// The v86 engine: <see cref="WorkerEngine"/> over the Web Worker of <c>wwwroot/engine/v86-worker.js</c>.
 /// Adds what only v86 has: the boot of a kernel or a DOS disk on its IDE disks, the VGA text screen
 /// and the PS/2 keyboard (<see cref="ITextModeEngine"/>), the virtio-net card
-/// (<see cref="INetworkEngine"/>) and the counters of the disks.
+/// (<see cref="INetworkEngine"/>), the screen of a window (<see cref="IScreenEngine"/>, <c>V86Engine.Screen.cs</c>) and the counters of the disks.
 /// </summary>
-public sealed class V86Engine : WorkerEngine, ITextModeEngine, INetworkEngine
+public sealed partial class V86Engine : WorkerEngine, ITextModeEngine, INetworkEngine, IScreenEngine
 {
     /// <summary>The version of the vendored v86 (<c>wwwroot/v86/VENDOR.json</c>): images and layers of another major version are refused (decision 169).</summary>
     public const string V86Version = "0.5.473";

@@ -350,7 +350,13 @@ public abstract class WorkerEngine : IEngine
             case WorkerProtocol.Types.ScreenSize:
                 if (message.Cols > 0 && message.Rows > 0 && message.Bpp >= 0)
                 {
-                    ScreenSizeChanged?.Invoke(this, new ScreenSizeChangedEventArgs(message.Cols, message.Rows, message.Bpp));
+                    var size = new ScreenSizeChangedEventArgs(message.Cols, message.Rows, message.Bpp);
+                    lock (_lock)
+                    {
+                        OnScreenSizeUnsafe(size);
+                    }
+
+                    ScreenSizeChanged?.Invoke(this, size);
                 }
                 else
                 {
@@ -674,6 +680,26 @@ public abstract class WorkerEngine : IEngine
 
         change = new EngineStateChangedEventArgs(_state, state, reason);
         _state = state;
+        OnStateChangedUnsafe(state);
+    }
+
+    /// <summary>The lock of the engine's state, for the parts of an engine that keep state of their own (the v86 screen).</summary>
+    private protected Lock SyncRoot => _lock;
+
+    /// <summary>The current state; read under <see cref="SyncRoot"/>.</summary>
+    private protected EngineState StateUnsafe => _state;
+
+    /// <summary>Whether the engine was disposed; read under <see cref="SyncRoot"/>.</summary>
+    private protected bool IsDisposedUnsafe => _disposed;
+
+    /// <summary>Called under the lock when the worker reports a screen size, before <see cref="ScreenSizeChanged"/> is raised.</summary>
+    private protected virtual void OnScreenSizeUnsafe(ScreenSizeChangedEventArgs size)
+    {
+    }
+
+    /// <summary>Called under the lock each time the state changes (a new start begins in <see cref="EngineState.Starting"/>).</summary>
+    private protected virtual void OnStateChangedUnsafe(EngineState state)
+    {
     }
 
     private protected static string Name(EngineOperation operation) => operation.ToString().ToLowerInvariant();

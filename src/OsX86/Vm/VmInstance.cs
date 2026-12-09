@@ -876,8 +876,10 @@ public sealed partial class VmInstance
         AgentClient? agent;
         CancellationTokenSource? runStop;
         List<SerialVmConsole> serials;
+        VmScreen? screen;
         lock (_lock)
         {
+            screen = TakeScreenUnsafe();
             engine = _engine;
             agent = _agent;
             runStop = _runStop;
@@ -904,6 +906,7 @@ public sealed partial class VmInstance
 
             await DisconnectNetworkAsync().ConfigureAwait(false);
             runStop?.Cancel();
+            CloseScreenOfStoppedRun(screen);
             foreach (SerialVmConsole serial in serials)
             {
                 serial.Fail(new X86Exception(X86ErrorCodes.ConsoleClosed, $"The virtual machine stopped ({reason})."));
