@@ -28,7 +28,7 @@ public sealed class ImageImportTests(ITestOutputHelper output) : IDisposable
         string root = RepositoryRoot();
         long size = (long.TryParse(Environment.GetEnvironmentVariable("OSX86_IMPORT_TEST_MIB"), out long mib) && mib > 0 ? mib : 1024) * 1024 * 1024 + 4096;
         TestPacks.Pack pack = TestPacks.Write(Path.Combine(_directory, "import-test.x86pack"), "import-test", "1.0.0", size);
-        output.WriteLine($"Pack: {pack.FileLength} bytes, {pack.ChunkCount} chunks");
+        output.WriteLine($"Pack: {pack.FileLength} bytes, {pack.ChunkCount} chunks; {new DriveInfo(_directory).AvailableFreeSpace / (1024 * 1024)} MiB free on the disk of {_directory}");
 
         await using var server = new ChunkImageServer(
         [
@@ -54,7 +54,7 @@ public sealed class ImageImportTests(ITestOutputHelper output) : IDisposable
 
         // 2. Shared import: every chunk checked while copied, the image verifies and lists complete.
         JsonElement imported = await page.EvaluateAsync<JsonElement>("() => window.storage.importPack()");
-        Assert.False(imported.TryGetProperty("error", out JsonElement error), $"import refused: {error}");
+        Assert.False(imported.TryGetProperty("error", out JsonElement error), $"import refused: {imported}");
         output.WriteLine($"Import: {imported.GetProperty("seconds").GetDouble():F1} s");
         Assert.True(imported.GetProperty("bytesOnDisk").GetInt64() >= size);
         JsonElement last = imported.GetProperty("progress").EnumerateArray().Last();
@@ -88,7 +88,7 @@ public sealed class ImageImportTests(ITestOutputHelper output) : IDisposable
         // 5. Personal import: under the user's directory, not among the shared images.
         await page.SetInputFilesAsync("#pack", pack.Path);
         JsonElement personal = await page.EvaluateAsync<JsonElement>($"() => window.storage.importPack({{ user: '{User}' }})");
-        Assert.False(personal.TryGetProperty("error", out error), $"personal import refused: {error}");
+        Assert.False(personal.TryGetProperty("error", out error), $"personal import refused: {personal}");
         Assert.Empty((await page.EvaluateAsync<JsonElement>("() => window.storage.list()")).GetProperty("images").EnumerateArray());
         Assert.Single((await page.EvaluateAsync<JsonElement>($"() => window.storage.listFor('{User}')")).GetProperty("images").EnumerateArray());
         string personalManifest = $"{StorageLayout.UserImagesDirectory(Guid.Parse(User))}/import-test/1.0.0/{StorageLayout.ManifestFileName}";
@@ -108,7 +108,7 @@ public sealed class ImageImportTests(ITestOutputHelper output) : IDisposable
 
         await page.SetInputFilesAsync("#pack", made);
         JsonElement fromTool = await page.EvaluateAsync<JsonElement>("() => window.storage.importPack()");
-        Assert.False(fromTool.TryGetProperty("error", out error), $"tool pack refused: {error}");
+        Assert.False(fromTool.TryGetProperty("error", out error), $"tool pack refused: {fromTool}");
         Assert.Equal(0, (await page.EvaluateAsync<JsonElement>("() => window.storage.verify('import-test', '1.0.0')")).GetProperty("bad").GetArrayLength());
         await page.EvaluateAsync("() => window.storage.delete('import-test', '1.0.0')");
     }
