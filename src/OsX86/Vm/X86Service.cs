@@ -93,6 +93,10 @@ public sealed class X86Service : Ix86
     public ValueTask<IVmConsole> RunProgramAsync(ProgramRunOptions options, CancellationToken cancellationToken) =>
         Manager.RunProgramAsync(UserId, options, cancellationToken);
 
+    /// <inheritdoc />
+    public ValueTask<IVmScreen> OpenScreenAsync(Guid vmId, ScreenOptions options, CancellationToken cancellationToken) =>
+        Manager.OpenScreenAsync(UserId, vmId, options, cancellationToken);
+
     private void OnInstanceStateChanged(object? sender, VmInstanceEventArgs<VmStateChangedEventArgs> e)
     {
         if (e.Instance.OwnerId != UserId)

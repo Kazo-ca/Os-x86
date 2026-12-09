@@ -32,6 +32,7 @@ Tenu à chaque PR (plan, section 12). Les numéros entre parenthèses renvoient 
 | Relais réel de Kazo (identité par flux), fenêtre de permission et page des règles dans Kazo | ADR Kazo 0255 et 0246, chantier 8 | 161, 174 A, 176 A |
 | BoxedWine minimal (dépôt séparé) | 13 | 51 D, 62 B |
 | Réseau des invités unkernel (Android) : backend réseau du worker, DNS par adresses factices et décision par le nom, passerelle et relais partagés avec v86, pas d'UDP ([`reseau-unkernel.md`](reseau-unkernel.md)) ; le test de bout en bout attend le moteur unkernel | Android 4, puis Android 2 | ADR 0004 |
+| Session d'écran `IVmScreen` ([`ecran.md`](ecran.md)) : contrat et écran de v86 faits ; écran d'unkernel, entrée standard des programmes | Android 5 (après 2 pour unkernel) | ADR 0002 |
 
 ## Prévues
 

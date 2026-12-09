@@ -7,7 +7,7 @@ namespace OsX86.Engine.V86;
 /// One operation (start, stop, pause, resume) is pending at a time; a stop may pre-empt the
 /// others. Events are raised after the pending operation has been completed, outside the lock.
 /// </summary>
-public sealed class V86Engine : IEngine, ITextModeEngine, INetworkEngine
+public sealed partial class V86Engine : IEngine, ITextModeEngine, INetworkEngine, IScreenEngine
 {
     /// <summary>The version of the vendored v86 (<c>wwwroot/v86/VENDOR.json</c>): images and layers of another major version are refused (decision 169).</summary>
     public const string V86Version = "0.5.473";
@@ -393,7 +393,13 @@ public sealed class V86Engine : IEngine, ITextModeEngine, INetworkEngine
             case WorkerProtocol.Types.ScreenSize:
                 if (message.Cols > 0 && message.Rows > 0 && message.Bpp >= 0)
                 {
-                    ScreenSizeChanged?.Invoke(this, new ScreenSizeChangedEventArgs(message.Cols, message.Rows, message.Bpp));
+                    var size = new ScreenSizeChangedEventArgs(message.Cols, message.Rows, message.Bpp);
+                    lock (_lock)
+                    {
+                        _screenSize = size;
+                    }
+
+                    ScreenSizeChanged?.Invoke(this, size);
                 }
                 else
                 {
@@ -741,6 +747,10 @@ public sealed class V86Engine : IEngine, ITextModeEngine, INetworkEngine
 
         change = new EngineStateChangedEventArgs(_state, state, reason);
         _state = state;
+        if (state == EngineState.Stopped)
+        {
+            ResetScreenUnsafe(); // a new start begins with no mode and the input of the screen off
+        }
     }
 
     private static string Name(EngineOperation operation) => operation.ToString().ToLowerInvariant();
