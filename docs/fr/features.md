@@ -31,6 +31,7 @@ Tenu à chaque PR (plan, section 12). Les numéros entre parenthèses renvoient 
 | `./hello.exe` tapé au terminal (route du shell, Terminal plein écran) | 10, puis ADR Kazo 0251 et 0252 | 162 A, 240 D, 245 B, 251 A |
 | Relais réel de Kazo (identité par flux), fenêtre de permission et page des règles dans Kazo | ADR Kazo 0255 et 0246, chantier 8 | 161, 174 A, 176 A |
 | BoxedWine minimal (dépôt séparé) | 13 | 51 D, 62 B |
+| Moteur unkernel (série `android/base`) : `UnkernelEngine` (Linux compilé en WebAssembly, programmes aarch64 par JIT, noyau dans le worker d'Os-x86, distribution lue sur place dans l'OPFS), sessions pty (`x86 shell` sans agent ni console série), manifeste à un seul moteur, entrées stockées sans compression, profil et recette `alpine-aarch64`, budget de mémoire, JSPI absent → `EngineUnavailable` ; test `guest` ; vendoring d'unkernel en attente | Kazo Droid 2, [`moteur-unkernel.md`](moteur-unkernel.md) | ADR [0001](adr/0001-second-engine-unkernel.md), [0005](adr/0005-unkernel-engine-in-the-worker.md) |
 
 ## Prévues
 

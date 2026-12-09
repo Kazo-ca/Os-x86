@@ -12,8 +12,9 @@
 | [`network.md`](network.md) | The private network: per-user switch, address plan, network namespace per prefix and nftables, gateway and relay (identity per flow), rules and permission window, limits, journal, `x86 rules`, what waits for Kazo ADRs 0255 and 0246 |
 | [`vm.md`](vm.md) | VMs: per-user registry, lifecycle and grace, memory limit, agent watchdog, `.x86profile` profiles, the `x86 vm`, `x86 shell`, `x86 profile` commands and their exit codes, what `Ix86` exposes |
 | [`engine.md`](engine.md) | The v86 engine in a Web Worker: `IEngine`, protocol, vendored v86 and patches, Alpine test image, tests, sources and licenses |
+| [`unkernel-engine.md`](unkernel-engine.md) | The unkernel engine (Linux compiled to WebAssembly, aarch64 programs): `UnkernelEngine`, worker and protocol, pty sessions, Alpine aarch64 image, budget, tests, limits |
 | [`android-plan.md`](android-plan.md) | The plan for Android in Kazo OS: unkernel as a second engine, the Kazo Droid app, an image brought by the user, work items and open questions |
-| [`adr/`](adr/README.md) | The ADRs of Os-x86 (0001 to 0004: unkernel engine, screen session, brought images, unkernel network) |
+| [`adr/`](adr/README.md) | The ADRs of Os-x86 (0001 to 0005: unkernel engine, screen session, brought images, unkernel network, building the unkernel engine) |
 | [`../conception/`](../conception/) | The design: approved plan, decisions register, question series, milestone 0 order (French only) |
 | [`../essais/`](../essais/) | The reports of the measurement prototypes (French only) |
 

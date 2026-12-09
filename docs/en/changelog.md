@@ -4,6 +4,7 @@
 
 ## Unreleased (0.1.0, milestone 0)
 
+- unkernel engine (Kazo Droid, work item 2, [ADR 0005](adr/0005-unkernel-engine-in-the-worker.md), [`unkernel-engine.md`](unkernel-engine.md)): common `WorkerEngine` base taken out of `V86Engine` (v86 unchanged), `EngineKind` and `UnkernelStartOptions`, `UnkernelEngine` with its worker `unkernel-worker.js` and host module `unkernel-host.js` (kernel inline, distribution read in place from `image.bin`, no pause), `IPtyEngine` terminal sessions and the `PtyVmConsole` console for `x86 shell`, manifest `engine` field (one known engine), `unkernel` boot section, memory budget (memory + 64 MiB + 16 MiB per processor), no JSPI → `EngineUnavailable`. `pack-image.py`: `--engine` and `--stored` (uncompressed entry, no zstd needed). Built-in profile `alpine-aarch64` and recipe `images/alpine-aarch64`. `guest` test `X86ShellUnkernelGuestTests`. The unkernel SDK and kernels are not vendored yet.
 - Android plan approved (series `android/base`, Kazo Droid app; the Feature will move to "MIT AND GPL-2.0-only" with unkernel's kernel): [`android-plan.md`](android-plan.md) and the first Os-x86 ADRs, 0001 to 0004 (unkernel engine, generic screen session, images brought by the user, network of unkernel guests). No code.
 - Repository scaffold on the `kazoos-solution` template of Kazo OS: Kazo OS submodule pinned on `v3.2.1`, projects `OsX86.Interface`, `OsX86`, `OsX86.Feature`, host `OsX86.Os`, tests, CI.
 - `x86` command (`--version`, `vm list`) and `Ix86` contract (version, VM list).
