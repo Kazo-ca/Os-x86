@@ -30,6 +30,9 @@ internal sealed class SimulatedWorkerChannel : IEngineWorkerChannel
     /// <summary>When set, pause and resume are refused with a non-fatal invalid-state error.</summary>
     public bool RefusePauseAndResume { get; set; }
 
+    /// <summary>When set, the worker refuses to open terminal sessions (unkernel).</summary>
+    public bool PtyOpenFails { get; set; }
+
     /// <summary>When set, <see cref="StartAsync"/> throws.</summary>
     public Exception? StartException { get; set; }
 
@@ -143,6 +146,29 @@ internal sealed class SimulatedWorkerChannel : IEngineWorkerChannel
                     },
                     cache = new { cacheBytes = 1024, cacheMaxBytes = 2048, cacheFrames = 1, hits = 3, misses = 1, evictions = 0 },
                 });
+                break;
+            case "pty-open":
+            {
+                int pty = document.RootElement.GetProperty("pty").GetInt32();
+                if (PtyOpenFails)
+                {
+                    await SendAsync(new { type = "pty-exit", pty, code = "pty-failed", message = "no user" });
+                }
+                else
+                {
+                    await SendAsync(new { type = "pty-opened", pty });
+                    await SendAsync(new { type = "pty-output", pty, data = Convert.ToBase64String("~ $ "u8.ToArray()) });
+                }
+
+                break;
+            }
+
+            case "pty-write":
+                // Loopback, like a terminal that echoes what is typed.
+                await SendAsync(new { type = "pty-output", pty = document.RootElement.GetProperty("pty").GetInt32(), data = document.RootElement.GetProperty("data").GetString() });
+                break;
+            case "pty-kill":
+                await SendAsync(new { type = "pty-exit", pty = document.RootElement.GetProperty("pty").GetInt32(), exitCode = 129 });
                 break;
             case "write":
                 // Loopback: the guest echoes what it receives on the same channel.
