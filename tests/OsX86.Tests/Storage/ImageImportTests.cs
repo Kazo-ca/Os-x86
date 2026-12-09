@@ -37,8 +37,7 @@ public sealed class ImageImportTests(ITestOutputHelper output) : IDisposable
         ], 4096);
         server.Start();
         using IPlaywright playwright = await Playwright.CreateAsync();
-        await using IBrowser browser = await LaunchAsync(playwright);
-        await using IBrowserContext context = await browser.NewContextAsync();
+        await using IBrowserContext context = await LaunchAsync(playwright);
         IPage page = await context.NewPageAsync();
         page.Console += (_, message) => output.WriteLine($"[browser {message.Type}] {message.Text}");
         page.PageError += (_, error) => output.WriteLine($"[browser error] {error}");
@@ -124,8 +123,7 @@ public sealed class ImageImportTests(ITestOutputHelper output) : IDisposable
         ], 4096);
         server.Start();
         using IPlaywright playwright = await Playwright.CreateAsync();
-        await using IBrowser browser = await LaunchAsync(playwright);
-        await using IBrowserContext context = await browser.NewContextAsync();
+        await using IBrowserContext context = await LaunchAsync(playwright);
         IPage page = await context.NewPageAsync();
         await page.GotoAsync($"{server.BaseUrl}page/storage.html?host=/storage/storage-host.js");
         await page.WaitForFunctionAsync("() => typeof window.storage === 'object'");
@@ -187,7 +185,12 @@ public sealed class ImageImportTests(ITestOutputHelper output) : IDisposable
         return made;
     }
 
-    private async Task<IBrowser> LaunchAsync(IPlaywright playwright)
+    /// <summary>
+    /// A persistent context, so that the OPFS is on the disk as in real use: the OPFS of a
+    /// non-persistent context lives in memory, and on a CI runner a write near 1 GiB fails there
+    /// with "no space" (the sync handle answers 2^32 - 8 bytes written, base::File's NO_SPACE).
+    /// </summary>
+    private async Task<IBrowserContext> LaunchAsync(IPlaywright playwright)
     {
         string? configured = Environment.GetEnvironmentVariable("OSX86_BROWSER_CHANNEL");
         string?[] channels = configured is null ? [null, "chrome", "msedge"] : [configured == "chromium" ? null : configured];
@@ -196,7 +199,9 @@ public sealed class ImageImportTests(ITestOutputHelper output) : IDisposable
         {
             try
             {
-                return await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true, Channel = channel });
+                return await playwright.Chromium.LaunchPersistentContextAsync(
+                    Path.Combine(_directory, "profile-" + Guid.NewGuid().ToString("N")),
+                    new BrowserTypeLaunchPersistentContextOptions { Headless = true, Channel = channel });
             }
             catch (PlaywrightException exception)
             {
