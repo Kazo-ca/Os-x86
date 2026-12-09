@@ -224,8 +224,9 @@ public sealed partial class VmManager : IAsyncDisposable
             running = [.. _instances.Values.Where(instance => !ReferenceEquals(instance, starting) && instance.State is VmState.Starting or VmState.Running or VmState.Stopping)];
         }
 
-        int runningMiB = running.Sum(instance => instance.Record.Profile.MemoryMiB);
-        if (Budget.Fits(runningMiB, record.Profile.MemoryMiB))
+        int runningMiB = running.Sum(instance => instance.BudgetMiB);
+        int startingMiB = starting.BudgetMiB;
+        if (Budget.Fits(runningMiB, startingMiB))
         {
             return;
         }
@@ -233,7 +234,7 @@ public sealed partial class VmManager : IAsyncDisposable
         Guid user = starting.OwnerId;
         List<VmSummary> own = [.. running.Where(instance => instance.OwnerId == user).Select(instance => instance.Summary)];
         List<VmSummary> compatible = [.. own.Where(vm => vm.Kind == record.Profile.Kind && vm.Image == record.Profile.Image)];
-        throw new VmMemoryBudgetExceededException(record.Profile.MemoryMiB, runningMiB, Budget.LimitMiB, own, compatible);
+        throw new VmMemoryBudgetExceededException(startingMiB, runningMiB, Budget.LimitMiB, own, compatible);
     }
 
     internal void ReportImageProgress(VmInstance instance, Storage.DownloadProgress progress)

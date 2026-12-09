@@ -74,6 +74,9 @@ public static class EngineErrorCodes
 
     /// <summary>A terminal session of the guest (<see cref="IPtyEngine"/>) could not be opened, or failed.</summary>
     public const string PtyFailed = "pty-failed";
+
+    /// <summary>The engine cannot suspend its guest (unkernel has no pause: ADR 0005).</summary>
+    public const string PauseUnsupported = "pause-unsupported";
 }
 
 /// <summary>An error reported by an engine, with the code of <see cref="EngineErrorCodes"/> that names it.</summary>

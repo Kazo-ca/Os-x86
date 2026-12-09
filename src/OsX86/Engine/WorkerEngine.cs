@@ -88,12 +88,23 @@ public abstract class WorkerEngine : IEngine
         RunOperationAsync(EngineOperation.Stop, WorkerProtocol.Stop(), cancellationToken);
 
     /// <inheritdoc />
-    public ValueTask PauseAsync(CancellationToken cancellationToken) =>
-        RunOperationAsync(EngineOperation.Pause, WorkerProtocol.Pause(), cancellationToken);
+    /// <exception cref="EngineException">Code <see cref="EngineErrorCodes.PauseUnsupported"/>: the emulator cannot suspend its guest.</exception>
+    public ValueTask PauseAsync(CancellationToken cancellationToken)
+    {
+        EnsurePauseSupported();
+        return RunOperationAsync(EngineOperation.Pause, WorkerProtocol.Pause(), cancellationToken);
+    }
 
     /// <inheritdoc />
-    public ValueTask ResumeAsync(CancellationToken cancellationToken) =>
-        RunOperationAsync(EngineOperation.Resume, WorkerProtocol.Resume(), cancellationToken);
+    /// <exception cref="EngineException">Code <see cref="EngineErrorCodes.PauseUnsupported"/>: the emulator cannot suspend its guest.</exception>
+    public ValueTask ResumeAsync(CancellationToken cancellationToken)
+    {
+        EnsurePauseSupported();
+        return RunOperationAsync(EngineOperation.Resume, WorkerProtocol.Resume(), cancellationToken);
+    }
+
+    /// <summary>Whether the emulator can suspend its guest (v86 can, unkernel cannot).</summary>
+    public virtual bool SupportsPause => true;
 
     /// <inheritdoc />
     public IEngineConsole GetConsole(ConsoleId id)
@@ -195,6 +206,14 @@ public abstract class WorkerEngine : IEngine
     /// <summary>Called once when the engine is disposed, after the pending operation and the consoles were ended.</summary>
     private protected virtual void OnDisposed()
     {
+    }
+
+    private void EnsurePauseSupported()
+    {
+        if (!SupportsPause)
+        {
+            throw new EngineException(EngineErrorCodes.PauseUnsupported, "This engine cannot pause its guest: stop it instead.");
+        }
     }
 
     /// <summary>

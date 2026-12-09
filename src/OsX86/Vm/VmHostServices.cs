@@ -1,4 +1,5 @@
 using OsX86.Engine;
+using OsX86.Engine.Unkernel;
 using OsX86.Engine.V86;
 using OsX86.Interface;
 using OsX86.Storage;
@@ -11,6 +12,12 @@ public interface IEngineFactory
     /// <summary>A new, stopped engine.</summary>
     /// <exception cref="X86Exception"><see cref="X86ErrorCodes.EngineUnavailable"/>: this host cannot run an emulator.</exception>
     IEngine Create();
+
+    /// <summary>A new, stopped engine of the kind an image names (ADR 0001: v86 or unkernel).</summary>
+    /// <exception cref="X86Exception"><see cref="X86ErrorCodes.EngineUnavailable"/>: this host cannot run that emulator.</exception>
+    IEngine Create(EngineKind kind) => kind == EngineKind.V86
+        ? Create()
+        : throw new X86Exception(X86ErrorCodes.EngineUnavailable, $"This host cannot start a virtual machine of the {EngineNames.Of(kind)} engine.");
 }
 
 /// <summary>An engine factory for a host without emulator: the command run where no engine can live (ADR 0070 of Kazo; work item 8 gives the Feature one).</summary>
@@ -24,14 +31,29 @@ public sealed class UnavailableEngineFactory : IEngineFactory
         throw new X86Exception(X86ErrorCodes.EngineUnavailable, "This host cannot start a virtual machine: no emulator is available to the command (the Feature of work item 8 will run it).");
 }
 
-/// <summary>The engine factory of a browser host: one <see cref="V86Engine"/> per run, its worker started through JS interop (<see cref="JsEngineWorkerChannel"/>).</summary>
+/// <summary>
+/// The engine factory of a browser host: one <see cref="V86Engine"/> or <see cref="UnkernelEngine"/>
+/// per run, its worker started through JS interop (<see cref="JsEngineWorkerChannel"/>) from the
+/// host module of that engine.
+/// </summary>
 /// <param name="js">The JS runtime of the host (Blazor WebAssembly).</param>
 public sealed class JsEngineFactory(Microsoft.JSInterop.IJSRuntime js) : IEngineFactory
 {
+    /// <summary>The module that starts the unkernel worker (<c>wwwroot/engine/unkernel-host.js</c> of the Feature).</summary>
+    public const string UnkernelModulePath = "./_content/OsX86.Feature/engine/unkernel-host.js";
+
     private readonly Microsoft.JSInterop.IJSRuntime _js = js ?? throw new ArgumentNullException(nameof(js));
 
     /// <inheritdoc />
     public IEngine Create() => new V86Engine(new JsEngineWorkerChannel(_js));
+
+    /// <inheritdoc />
+    public IEngine Create(EngineKind kind) => kind switch
+    {
+        EngineKind.V86 => Create(),
+        EngineKind.Unkernel => new UnkernelEngine(new JsEngineWorkerChannel(_js, UnkernelModulePath)),
+        _ => throw new X86Exception(X86ErrorCodes.EngineUnavailable, $"This host has no engine {kind}."),
+    };
 }
 
 /// <summary>What a host that can run VMs gives the Os-x86 code it loads: the engines, the images, what it knows of its memory.</summary>
@@ -209,12 +231,15 @@ public sealed record BootImage
             };
         }
 
-        return ImageBoot.CreateStartOptions(Manifest, new ImageBootOptions
-        {
-            LayerMode = EngineWriteLayerMode.Persistent,
-            LayerSet = layerSet,
-            MemoryMiB = memoryMiB,
-        });
+        // An unkernel image keeps nothing yet: its data disk comes with work item 3 (ADR 0005).
+        return Manifest.EngineKind == EngineKind.Unkernel
+            ? ImageBoot.CreateStartOptions(Manifest, new ImageBootOptions { MemoryMiB = memoryMiB })
+            : ImageBoot.CreateStartOptions(Manifest, new ImageBootOptions
+            {
+                LayerMode = EngineWriteLayerMode.Persistent,
+                LayerSet = layerSet,
+                MemoryMiB = memoryMiB,
+            });
     }
 }
 

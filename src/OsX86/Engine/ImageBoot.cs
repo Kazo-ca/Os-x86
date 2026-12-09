@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using OsX86.Engine.Unkernel;
 using OsX86.Engine.V86;
 using OsX86.Storage;
 
@@ -27,6 +28,12 @@ public sealed record ImageBootOptions
 
     /// <summary>When a new layer is created (its metadata).</summary>
     public DateTimeOffset? Created { get; init; }
+
+    /// <summary>The version of the vendored unkernel (<see cref="UnkernelEngine.UnkernelVersion"/>): unkernel images of another major version are refused.</summary>
+    public string EngineUnkernelVersion { get; init; } = UnkernelEngine.UnkernelVersion;
+
+    /// <summary>unkernel: the processors of the VM (one by default, ADR 0001 §6).</summary>
+    public int UnkernelCpus { get; init; } = 1;
 }
 
 /// <summary>
@@ -51,6 +58,11 @@ public static partial class ImageBoot
     {
         ArgumentNullException.ThrowIfNull(manifest);
         options ??= new ImageBootOptions();
+        if (manifest.EngineKind == EngineKind.Unkernel)
+        {
+            return CreateUnkernelStartOptions(manifest, options);
+        }
+
         EnsureSameMajorVersion(manifest.V86Version, options.EngineV86Version, $"the image {manifest.Image} {manifest.Version}");
         ImageBootSection boot = manifest.Boot ?? throw new EngineException(EngineErrorCodes.BootUnsupported, $"The image {manifest.Image} {manifest.Version} has no boot section: the engine does not know how to start it.");
         if (options.LayerMode == EngineWriteLayerMode.Persistent && options.LayerSet is null)
@@ -95,14 +107,20 @@ public static partial class ImageBoot
     /// engine. Semantic versions; before 1.0 the minor version is the major one (0.5.x and 0.6.x differ).
     /// </summary>
     /// <exception cref="EngineException"><see cref="EngineErrorCodes.EngineVersionMismatch"/>, naming both versions.</exception>
-    public static void EnsureSameMajorVersion(string built, string running, string what)
+    public static void EnsureSameMajorVersion(string built, string running, string what) =>
+        EnsureSameMajorVersion(EngineNames.V86, built, running, what);
+
+    /// <summary>Decision 169 for the engine named <paramref name="engine"/> (<see cref="EngineNames"/>).</summary>
+    /// <exception cref="EngineException"><see cref="EngineErrorCodes.EngineVersionMismatch"/>, naming both versions.</exception>
+    public static void EnsureSameMajorVersion(string engine, string built, string running, string what)
     {
+        ArgumentException.ThrowIfNullOrEmpty(engine);
         ArgumentException.ThrowIfNullOrEmpty(built);
         ArgumentException.ThrowIfNullOrEmpty(running);
         if (MajorVersion(built) != MajorVersion(running))
         {
             throw new EngineException(EngineErrorCodes.EngineVersionMismatch,
-                $"{char.ToUpperInvariant(what[0])}{what[1..]} is built for v86 {built}; this engine is v86 {running}, another major version. It is refused and nothing was read or written: update the image.");
+                $"{char.ToUpperInvariant(what[0])}{what[1..]} is built for {engine} {built}; this engine is {engine} {running}, another major version. It is refused and nothing was read or written: update the image.");
         }
     }
 
@@ -118,6 +136,66 @@ public static partial class ImageBoot
 
         return match.Groups[1].Value == "0" ? $"0.{match.Groups[2].Value}" : match.Groups[1].Value;
     }
+
+    /// <summary>
+    /// An unkernel image (ADR 0005): the vendored kernel boots the <c>distro</c> file of the payload,
+    /// read only (it must not be compressed: the kernel reads it at random). The writes of the guest
+    /// stay in its memory until work item 3 gives each VM its data disk.
+    /// </summary>
+    private static EngineStartOptions CreateUnkernelStartOptions(ImageManifest manifest, ImageBootOptions options)
+    {
+        string what = $"the image {manifest.Image} {manifest.Version}";
+        EnsureSameMajorVersion(EngineNames.Unkernel, manifest.EngineVersion, options.EngineUnkernelVersion, what);
+        ImageBootSection boot = manifest.Boot ?? throw new EngineException(EngineErrorCodes.BootUnsupported, $"The image {manifest.Image} {manifest.Version} has no boot section: the engine does not know how to start it.");
+        if (boot.Kind != EngineNames.Unkernel)
+        {
+            throw new EngineException(EngineErrorCodes.BootUnsupported, $"The unkernel image {manifest.Image} {manifest.Version} boots as '{boot.Kind}': an unkernel image boots as 'unkernel'.");
+        }
+
+        if (options.LayerMode == EngineWriteLayerMode.Persistent)
+        {
+            throw new EngineException(EngineErrorCodes.BootUnsupported, $"The unkernel image {manifest.Image} {manifest.Version} cannot keep its writes yet: its data disk comes with work item 3.");
+        }
+
+        UnkernelKernelVariant variant = boot.Variant switch
+        {
+            null or "default" => UnkernelKernelVariant.Default,
+            "android" => UnkernelKernelVariant.Android,
+            _ => throw new EngineException(EngineErrorCodes.BootUnsupported, $"The image {manifest.Image} {manifest.Version} asks for the unkernel kernel '{boot.Variant}', which this version does not have."),
+        };
+        string? distroFile = boot.Disks.TryGetValue(DistroDisk, out string? file) ? file : null;
+        if (distroFile is null || boot.Disks.Count != 1)
+        {
+            throw new EngineException(EngineErrorCodes.BootUnsupported, $"The unkernel image {manifest.Image} {manifest.Version} must have exactly one disk, '{DistroDisk}'.");
+        }
+
+        EngineFileSource distro = Source(manifest, StorageLayout.PayloadPath(manifest.Image, manifest.Version), distroFile);
+        if (distro.IsCompressed)
+        {
+            throw new EngineException(EngineErrorCodes.BootUnsupported, $"The file '{distroFile}' of {what} is compressed: unkernel reads its distribution uncompressed.");
+        }
+
+        var start = new EngineStartOptions
+        {
+            Engine = EngineKind.Unkernel,
+            MemoryMiB = options.MemoryMiB ?? boot.MemoryMiB ?? DefaultUnkernelMemoryMiB,
+            Unkernel = new UnkernelStartOptions
+            {
+                Variant = variant,
+                Cpus = options.UnkernelCpus,
+                Distro = distro,
+                KernelCommandLineAppend = options.KernelCommandLine ?? boot.KernelCommandLine,
+            },
+        };
+        start.Validate();
+        return start;
+    }
+
+    /// <summary>The disk of <c>boot.disks</c> an unkernel image boots: its distribution file system.</summary>
+    public const string DistroDisk = "distro";
+
+    /// <summary>The memory of an unkernel VM whose manifest says nothing (unkernel's own default).</summary>
+    public const int DefaultUnkernelMemoryMiB = 512;
 
     private static EngineFileSource Source(ImageManifest manifest, string payload, string file)
     {
