@@ -180,6 +180,7 @@ const engineDirectory = path.join(repository, "src", "OsX86.Feature", "wwwroot",
 const seekable = require(path.join(engineDirectory, "zstd-seekable.js"));
 require(path.join(engineDirectory, "disk.js"));
 require(path.join(engineDirectory, "vga-text.js"));
+require(path.join(engineDirectory, "vga-display.js"));
 const disk = globalThis.OsX86Disk;
 const vgaText = globalThis.OsX86VgaText;
 const v86Module = new WebAssembly.Module(fs.readFileSync(path.join(repository, "src", "OsX86.Feature", "wwwroot", "v86", "v86.wasm")));
@@ -589,6 +590,83 @@ test("without v86's VGA fields the reader falls back to the characters of screen
   assert.equal(screen.cursor, null);
   assert.equal(Buffer.from(screen.attributes, "base64")[0], 0x07);
   assert.equal(vgaText.CP437.length, 256);
+});
+
+// --- the screen session (ADR 0002): graphical layers and the 2D display ---------------------------
+
+/** A 2D context that records what is drawn. */
+function fakeCanvas() {
+  const calls = [];
+  const context = {
+    fillStyle: "", font: "", textBaseline: "",
+    fillRect: (...args) => calls.push(["fillRect", ...args]),
+    fillText: (...args) => calls.push(["fillText", ...args]),
+    putImageData: (...args) => calls.push(["putImageData", ...args]),
+  };
+  return { canvas: { width: 0, height: 0, getContext: () => context }, calls };
+}
+
+test("the graphical layers of v86 reach the display through a wrapped screen adapter", () => {
+  const original = { put_char: () => "kept", update_buffer: () => { throw new Error("the dummy adapter must not get the layers"); } };
+  const layer = { image_data: { width: 640 }, screen_x: 0, screen_y: 10, buffer_x: 0, buffer_y: 10, buffer_width: 640, buffer_height: 5 };
+  const emulator = fakeVga("", 0x07, { graphical_mode: true });
+  const vga = emulator.v86.cpu.devices.vga;
+  vga.screen = original;
+  vga.screen_fill_buffer = function () { this.screen.update_buffer([layer]); };
+  const received = [];
+  const graphics = vgaText.graphics(emulator, (layers) => received.push(...layers));
+  assert.ok(graphics);
+  assert.equal(graphics.fill(), true);
+  assert.deepEqual(received, [layer]);
+  assert.equal(vga.screen.put_char(), "kept", "every other call still reaches v86's adapter");
+  graphics.release();
+  graphics.fill();
+  assert.equal(received.length, 1, "a released sink gets nothing");
+  vga.graphical_mode = false;
+  assert.equal(vgaText.graphics(emulator, () => {}).fill(), false, "a text mode draws nothing here");
+  assert.equal(vgaText.graphics({ v86: { cpu: { devices: {} } } }, () => {}), null);
+});
+
+test("the display draws a text screen in 9x16 cells with the VGA colours", () => {
+  const { canvas, calls } = fakeCanvas();
+  const display = new globalThis.OsX86VgaDisplay.Display();
+  display.attach(canvas);
+  display.setEmulator(fakeVga("HI", 0x1e));
+  display.setSize([80, 25, 0]);
+  display.stop();
+  assert.deepEqual(display.pixels(), [720, 400]);
+  assert.equal(canvas.width, 720);
+  assert.equal(canvas.height, 400);
+  calls.length = 0;
+  display.frame();
+  const text = calls.find((call) => call[0] === "fillText");
+  assert.ok(text, "the characters are drawn");
+  assert.equal(text[1].startsWith("HI"), true);
+  assert.ok(calls.some((call) => call[0] === "fillRect" && call[1] === 0 && call[2] === 0), "the background of the first run");
+  calls.length = 0;
+  display.frame();
+  assert.equal(calls.filter((call) => call[0] === "fillText").length, 0, "an unchanged screen is not drawn again");
+  display.detach();
+});
+
+test("the display puts the graphical layers where v86's own adapter puts them", () => {
+  const { canvas, calls } = fakeCanvas();
+  const emulator = fakeVga("", 0x07, { graphical_mode: true });
+  const vga = emulator.v86.cpu.devices.vga;
+  const layer = { image_data: {}, screen_x: 4, screen_y: 6, buffer_x: 1, buffer_y: 2, buffer_width: 30, buffer_height: 40 };
+  vga.screen = {};
+  vga.screen_fill_buffer = function () { this.screen.update_buffer([layer]); };
+  const display = new globalThis.OsX86VgaDisplay.Display();
+  display.attach(canvas);
+  display.setEmulator(emulator);
+  display.setSize([640, 480, 32]);
+  display.stop();
+  assert.deepEqual([canvas.width, canvas.height], [640, 480]);
+  calls.length = 0;
+  display.frame();
+  assert.deepEqual(calls, [["putImageData", layer.image_data, 3, 4, 1, 2, 30, 40]]);
+  display.setEmulator(null);
+  assert.equal(display.timer, null, "a stopped guest stops the drawing");
 });
 
 (async () => {

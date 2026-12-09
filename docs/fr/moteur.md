@@ -80,8 +80,10 @@ livrée comme une ligne.
 
 `AttachDisplayAsync(canvas)` transfère le contrôle d'un `<canvas>` au worker ; `ScreenSizeChanged`
 rapporte les changements de mode VGA (colonnes et lignes en mode texte, pixels sinon, `bpp` 0 =
-texte : le signal « DOS graphique » de 164 A, essai E14). Dans ce chantier le worker ne fait que
-redimensionner et noircir le canvas ; le rendu arrive avec les invités graphiques du jalon 1.
+texte : le signal « DOS graphique » de 164 A, essai E14). Le chantier 1 du moteur ne faisait que
+redimensionner et noircir le canvas ; depuis le chantier 5 d'Android, `vga-display.js` y dessine
+l'écran texte et les couches graphiques de v86, et les entrées passent par `screen-input` et
+`pointer` (voir [`ecran.md`](ecran.md)).
 Le chantier 11 s'en sert : un passage à `bpp ≠ 0` pendant un programme DOS l'arrête (217 A).
 
 ## La voie DOS : écran avec attributs, clavier, disque en mémoire (chantier 11)

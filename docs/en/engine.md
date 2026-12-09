@@ -78,8 +78,10 @@ the engine is disposed. On stop, the pending partial line (the prompt) is delive
 
 `AttachDisplayAsync(canvas)` transfers the control of a `<canvas>` to the worker;
 `ScreenSizeChanged` reports VGA mode changes (columns and rows in text mode, pixels otherwise,
-`bpp` 0 = text: the "graphical DOS" signal of 164 A, trial E14). In this work item the worker only
-resizes and blackens the canvas; the rendering comes with the graphical guests of milestone 1.
+`bpp` 0 = text: the "graphical DOS" signal of 164 A, trial E14). Work item 1 of the engine only
+resized and blackened the canvas; since Android work item 5, `vga-display.js` draws the text
+screen and the v86 graphical layers there, and input goes through `screen-input` and `pointer`
+(see [`screen.md`](screen.md)).
 Work item 11 uses it: a switch to `bpp ≠ 0` during a DOS program stops it (217 A).
 
 ## The DOS way: screen with attributes, keyboard, disk in memory (work item 11)

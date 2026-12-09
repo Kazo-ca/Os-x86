@@ -4,6 +4,7 @@
 
 ## Unreleased (0.1.0, milestone 0)
 
+- Screen session (Android work item 5, ADR 0002): `Ix86.OpenScreenAsync` and `IVmScreen` (one session per VM, an application of the VM, `AttachAsync`, `DetachAsync`, `ResizeAsync`, pointer, keyboard with system keys, sound kept per VM, `ModeChanged`, `InputReady`, `Closed`, capabilities), codes `screen-busy` and `screen-closed`, `x86.vm.use` permission; `IScreenEngine` and the v86 screen (`Ps2KeyMap`, worker commands `screen-input` and `pointer`, `vga-display.js` drawing text in 9×16 and the v86 graphical layers); `unit` and Node tests. The unkernel screen waits for work item 2, standard input of programs waits for questions Q1 and Q2. See [`screen.md`](screen.md).
 - Android plan approved (series `android/base`, Kazo Droid app; the Feature will move to "MIT AND GPL-2.0-only" with unkernel's kernel): [`android-plan.md`](android-plan.md) and the first Os-x86 ADRs, 0001 to 0004 (unkernel engine, generic screen session, images brought by the user, network of unkernel guests). No code.
 - Repository scaffold on the `kazoos-solution` template of Kazo OS: Kazo OS submodule pinned on `v3.2.1`, projects `OsX86.Interface`, `OsX86`, `OsX86.Feature`, host `OsX86.Os`, tests, CI.
 - `x86` command (`--version`, `vm list`) and `Ix86` contract (version, VM list).

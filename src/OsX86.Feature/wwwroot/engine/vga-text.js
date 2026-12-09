@@ -5,7 +5,9 @@
 // (`emulator.v86.cpu.devices.vga`) and, in it, `vga_memory`, `start_address`, `offset_register`,
 // `line_compare`, `max_cols`, `max_rows`, `cursor_address`, `cursor_scanline_start`,
 // `cursor_scanline_end`, `max_scan_line`, `attribute_mode`, `graphical_mode` and
-// `scan_line_to_screen_row()` (v86 0.5.473, src/vga.js). Public v86 only gives the characters
+// `scan_line_to_screen_row()`, and for the screen session (ADR 0002) `screen` (the screen adapter,
+// wrapped to receive the graphical layers), `screen_fill_buffer()` and the `image_data` of the
+// layers it hands over (v86 0.5.473, src/vga.js). Public v86 only gives the characters
 // (`screen-put-char`), not their attributes nor the cursor (E14). Decision 218 A: no fork while
 // these fields exist; an API for them is proposed upstream. When they are missing (another v86),
 // read() falls back to the characters the worker keeps from `screen-put-char`, in light grey on
@@ -84,6 +86,24 @@
 
   /** Reads the text screen from the VGA memory, the way vga.js text_mode_redraw() walks it. */
   function readVga(vga) {
+    const cells = readCellsOf(vga);
+    return Object.assign(cells, { attributes: toBase64(cells.attributes), source: "vga" });
+  }
+
+  /** The text screen with its attributes as bytes, for drawing (vga-display.js), or null without the VGA fields. */
+  function readCells(emulator) {
+    const vga = vgaOf(emulator);
+    if (!vga) {
+      return null;
+    }
+    try {
+      return readCellsOf(vga);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function readCellsOf(vga) {
     const cols = Math.min(MAX_COLUMNS, Math.max(1, vga.max_cols | 0));
     const rows = Math.min(MAX_ROWS, Math.max(1, vga.max_rows | 0));
     const memory = vga.vga_memory;
@@ -110,11 +130,10 @@
       cols,
       rows,
       lines,
-      attributes: toBase64(attributes),
+      attributes,
       cursor: cursorOf(vga, cols, rows, split),
       blink: (vga.attribute_mode & 8) !== 0,
       graphical: vga.graphical_mode === true,
-      source: "vga",
     };
   }
 
@@ -156,5 +175,48 @@
     return readEvents(textScreen);
   }
 
-  root.OsX86VgaText = { CP437, glyph, read, vgaOf, MAX_COLUMNS, MAX_ROWS };
+  /**
+   * The graphical picture of the guest (ADR 0002). v86 draws a graphical mode only when its screen
+   * adapter asks: screen_fill_buffer() renders the VGA memory and hands the changed layers
+   * ({image_data, screen_x, screen_y, buffer_x, buffer_y, buffer_width, buffer_height}) to
+   * screen.update_buffer(). In a worker the adapter is v86's dummy one, which drops them: it is
+   * wrapped once (every other call still reaches it) so that the layers go to `onLayers`.
+   * Returns {fill(): bool, release()}, or null when this v86 does not have these fields.
+   */
+  function graphics(emulator, onLayers) {
+    const vga = vgaOf(emulator);
+    if (!vga || typeof vga.screen_fill_buffer !== "function" || !vga.screen || typeof vga.screen !== "object") {
+      return null;
+    }
+    if (!vga.osx86Sink) {
+      const adapter = vga.screen;
+      const wrapper = Object.create(adapter);
+      wrapper.update_buffer = (layers) => {
+        const sink = vga.osx86Sink && vga.osx86Sink.current;
+        if (sink && Array.isArray(layers)) {
+          sink(layers);
+        }
+      };
+      vga.screen = wrapper;
+      vga.osx86Sink = { current: null };
+    }
+    vga.osx86Sink.current = onLayers;
+    return {
+      /** Renders the changed part of a graphical mode; false in a text mode (nothing drawn). */
+      fill() {
+        if (vga.graphical_mode !== true) {
+          return false;
+        }
+        vga.screen_fill_buffer();
+        return true;
+      },
+      release() {
+        if (vga.osx86Sink && vga.osx86Sink.current === onLayers) {
+          vga.osx86Sink.current = null;
+        }
+      },
+    };
+  }
+
+  root.OsX86VgaText = { CP437, glyph, read, readCells, graphics, vgaOf, MAX_COLUMNS, MAX_ROWS };
 })(typeof self !== "undefined" ? self : globalThis);

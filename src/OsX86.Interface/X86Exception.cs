@@ -69,6 +69,12 @@ public static class X86ErrorCodes
 
     /// <summary>No network rule has that number (<c>x86 rules remove</c>, work item 12).</summary>
     public const string RuleNotFound = "rule-not-found";
+
+    /// <summary>The VM already has a screen open (ADR 0002: one screen per VM); close it first.</summary>
+    public const string ScreenBusy = "screen-busy";
+
+    /// <summary>The screen is closed: it was disposed, or its VM stopped under it.</summary>
+    public const string ScreenClosed = "screen-closed";
 }
 
 /// <summary>An error of Os-x86 reported to a client, with a stable code.</summary>
