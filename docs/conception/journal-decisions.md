@@ -709,3 +709,15 @@ Série 38 (350 à 359, [serie-38-envoyee.md](serie-38-envoyee.md), relais d'une 
 | 357 | Portée `host:port` | **A** : nom exact sans casse, port exact, `Any`, 64 entrées au plus. | |
 | 358 | Erreurs d'un refus | **A** : `IdentityDenied` et `IdentityUndecided` au serveur, `RelayIdentityDenied` et `RelayIdentityUndecided` au SDK. | |
 | 359 | Journal de l'usager | **A** : Kazo fournit la route d'audit et `KazoRelayAudit.ReadAsync` ; Os-x86 écrit le journal de l'usager. | ADR Kazo 0254 |
+
+Série 39 (360 à 366, [serie-39-envoyee.md](serie-39-envoyee.md), Kazo 3.7.0 : `feature/base` dans `main`), posée le 2026-12-08 par la session Kazo du chantier 29. Réponse du même jour : « 361. Je fusionne vers main avec une PR, mais feature/base c'est toi qui la gère. 362. b 364. b pour le reste je suis d'accord avec tes recommendations ».
+
+| # | Sujet | Décision | Remplace ou précise |
+|---|---|---|---|
+| 360 | Numéro de version | **A** : 3.7.0 stable. | |
+| 361 | Forme de la PR | **A** : chantier 29 depuis `feature/base` (synchro de `main` et version 3.7.0), PR vers `feature/base` fusionnée de notre côté, puis PR `feature/base` → `main` fusionnée par toi. Désormais, les PR Kazo vers `feature/base` sont fusionnées de notre côté ; `main` et `beta` restent à toi. | Règle de fusion des PR Kazo |
+| 362 | 132 échecs unitaires locaux | **B** : comparaison nom par nom avec `main`, préexistants nommés dans la PR, issue TODO pour les corriger plus tard. | |
+| 363 | Publication | **A** : automatique à la fusion dans `main` (`release.yml`). | |
+| 364 | Branche `beta` | **B** : après la sortie, PR `main` → `beta` qui passe `beta` à 3.8.0-preview.1. | |
+| 365 | `OsX86.Interface.dll` du Terminal | **A** : version `0.1.0-alpha.e4b774d` gardée, notée dans la PR. | 333 B |
+| 366 | `features.md` | **A** : les 10 lignes des Features passent dans « Fonctionnalités disponibles ». | |

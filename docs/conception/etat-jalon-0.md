@@ -63,6 +63,7 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 
 - **Kazo 3.6.1** : publiée le 2026-12-01 ; Os-x86 et BoxedWine l'épinglent (voir « Fait »).
   - L'issue Kazo #642 reste ouverte : la PR ne la ferme pas d'elle-même.
+- **Kazo 3.7.0**, `feature/base` dans `main` ([série 39](serie-39-envoyee.md), 360 à 366) : chantier 29 lancé le 2026-12-08 (synchro de `main`, version 3.7.0, PR vers `feature/base` fusionnée de notre côté, puis PR vers `main` que tu fusionnes ; la release part d'elle-même ; ensuite PR `main` → `beta` en 3.8.0-preview.1).
 
 ## Reste à faire
 
@@ -74,7 +75,7 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 - Chantier 11, suite : programme DOS tapé dans le shell de Kazo (attend une version publiée de Kazo avec les ADR 0251 et 0252).
 - Chantier 12, suite : relais réel de Kazo et fenêtre de permission (attend le code Kazo des ADR 0255 et 0246 dans une version publiée).
 
-**Kazo** : le code des ADR 0249 et 0251 à 0255, un chantier par ADR, dans l'ordre 0249 (fait, dans `feature/base`, avec son correctif 283 B), 0254 (fait, dans `feature/base`), 0251 (fait, dans `feature/base`), 0252 (fait, dans `feature/base`), 0253 (fait, dans `feature/base`), 0255 (fait, dans `feature/base`). Reste : passer `feature/base` dans `main` et publier une version de Kazo pour y épingler Os-x86.
+**Kazo** : le code des ADR 0249 et 0251 à 0255, un chantier par ADR, dans l'ordre 0249 (fait, dans `feature/base`, avec son correctif 283 B), 0254 (fait, dans `feature/base`), 0251 (fait, dans `feature/base`), 0252 (fait, dans `feature/base`), 0253 (fait, dans `feature/base`), 0255 (fait, dans `feature/base`). Reste : la version 3.7.0 (en cours) pour y épingler Os-x86.
 
 **À régler par toi**
 - Activer GitHub Pages sur Os-x86 (source « GitHub Actions ») et la variable `OSX86_PUBLISH_PAGES=true`.
