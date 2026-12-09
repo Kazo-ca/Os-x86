@@ -15,7 +15,7 @@ Décisions : 165 A (plusieurs VM, limite de mémoire), 166 A (ce qu'est une « a
 | Chemin | Contenu |
 | --- | --- |
 | `src/OsX86/Vm/` | `VmRegistry` et son document (`VmRegistryDocument`, `VmRecord`, `IVmRegistryStore`), `VmManager` (les VM de la machine, le budget), `VmInstance` (le cycle de vie d'une VM), `VmApplication`, les consoles (`VmConsoles.cs`), `MemoryBudget`, `IEngineFactory` et `IBootImageSource` avec `BootImage`, `JsEngineFactory` et `VmHost` (`VmHostServices.cs`), `StoreBootImageSource` (chantier 6b), `X86Service` (l'implémentation d'`Ix86`) |
-| `src/OsX86/Profiles/` | `VmProfile` (format `.x86profile`), `BuiltInProfiles` (`alpine-test`, `linux-base`) |
+| `src/OsX86/Profiles/` | `VmProfile` (format `.x86profile`), `BuiltInProfiles` (`alpine-test`, `linux-base`, `wine`, `dos`, `alpine-aarch64`) |
 | `src/OsX86.Feature/` | `X86Command` en quatre fichiers (aiguillage, `vm`, `shell`, `profile`), `CommandArguments`, `TerminalTextFilter`, `X86Runtime` (le gestionnaire partagé), `X86Files` (fichiers de Kazo, magasin du registre) |
 | `src/OsX86.Interface/` | `Ix86` étendue, `IVmConsole`, `VmConsoleOptions`, `X86Exception` et `X86ErrorCodes`, `VmMemoryBudgetExceededException` |
 | `src/OsX86.Os/` | l'hôte de développement : `Program.cs` installe moteur, stockage et catalogue (`VmHost`), `DevImages.cs` lit les packs construits en local (chantier 6b) |
@@ -191,7 +191,7 @@ viennent avec les préfixes, chantiers 9 et 10 ; défaut de `x86 vm create` depu
 **`wine`** (image Wine du chantier 9, VM de programmes Windows, 512 Mio, série, préfixe par défaut
 `default` ; chantier 10, [`programmes.md`](programmes.md)), **`dos`** (image `freedos` 0.2.0, VM de
 programmes DOS du genre `dos`, 64 Mio, ni agent ni console série, sans préfixe ; chantier 11,
-[`programmes.md`](programmes.md#programmes-dos-chantier-11)) et **`alpine-test`** (image Alpine de test avec agent, 128 Mio, série, préfixe `test`). Un profil importé
+[`programmes.md`](programmes.md#programmes-dos-chantier-11)) **`alpine-test`** (image Alpine de test avec agent, 128 Mio, série, préfixe `test`) et **`alpine-aarch64`** (image Alpine aarch64 du moteur unkernel, 256 Mio, ni agent ni console série : `x86 shell` y ouvre une session pty ; chantier 2 de Kazo Droid, [`moteur-unkernel.md`](moteur-unkernel.md)). Un profil importé
 (`x86 profile import`) est rangé dans le registre de l'usager et masque un profil livré du même nom.
 
 ## La commande `x86`

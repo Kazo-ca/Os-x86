@@ -34,6 +34,7 @@ public sealed partial class VmInstance
     private AgentClient? _agent;
     private CancellationTokenSource? _runStop;
     private bool? _hasAgent;
+    private int _budgetMiB;
     private bool _agentLost;
     private int _missedPings;
     private TimeSpan? _lastPing;
@@ -55,6 +56,22 @@ public sealed partial class VmInstance
 
     /// <summary>Raised once per run when the watchdog gives up on the agent.</summary>
     internal event EventHandler<VmAgentLostEventArgs>? AgentLost;
+
+    /// <summary>
+    /// What this VM takes from the memory budget (165 A): the engine's estimate for the run being
+    /// started or running (<see cref="EngineStartOptions.BudgetMiB"/>: the guest memory, plus the
+    /// kernel and processors for unkernel), the profile's memory before the first start.
+    /// </summary>
+    internal int BudgetMiB
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _budgetMiB > 0 ? _budgetMiB : _record.Profile.MemoryMiB;
+            }
+        }
+    }
 
     /// <summary>The VM as registered; replaced on rename.</summary>
     public VmRecord Record
@@ -373,6 +390,22 @@ public sealed partial class VmInstance
                 return new AgentVmConsole(Id, application, handle, _options.ConsoleCloseGrace);
             }
 
+            if (engine is IPtyEngine ptys && !serialFallback)
+            {
+                // ADR 0005: no agent, but the engine opens a login shell on a pty of the guest.
+                IEnginePty pty;
+                try
+                {
+                    pty = await ptys.OpenPtyAsync(new EnginePtyOptions { Columns = options.Columns, Rows = options.Rows }, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    throw VmConsoleBase.Translate(exception);
+                }
+
+                return new PtyVmConsole(Id, application, pty);
+            }
+
             if (Record.Profile.SerialConsole && engine is not null)
             {
                 var serial = new SerialVmConsole(Id, application, engine.GetConsole(ConsoleId.Serial0));
@@ -557,6 +590,11 @@ public sealed partial class VmInstance
             throw new X86Exception(X86ErrorCodes.ImageUnavailable, $"The image {record.Profile.Image} {record.Profile.ImageVersion} cannot be started by this version ({exception.Code}): {exception.Message}", exception);
         }
 
+        lock (_lock)
+        {
+            _budgetMiB = options.BudgetMiB; // unkernel adds its kernel and processors to the guest memory
+        }
+
         // The check and the move to Starting are one step for the whole machine: two VMs that start
         // together cannot both pass a budget that only one of them fits in. No engine exists before.
         await _manager.BudgetGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -582,7 +620,7 @@ public sealed partial class VmInstance
         IEngine engine;
         try
         {
-            engine = _manager.Engines.Create();
+            engine = _manager.Engines.Create(options.Engine);
         }
         catch
         {
@@ -602,11 +640,11 @@ public sealed partial class VmInstance
         {
             created?.Invoke(engine);
             await engine.StartAsync(options, cancellationToken).ConfigureAwait(false);
-            if (record.Profile.Kind == VmKind.Dos)
+            if (record.Profile.Kind == VmKind.Dos || options.Engine == EngineKind.Unkernel)
             {
                 lock (_lock)
                 {
-                    _hasAgent = false; // FreeDOS runs no agent (212 A): no connection to wait for
+                    _hasAgent = false; // FreeDOS runs no agent (212 A), nor an unkernel guest (ADR 0005): no connection to wait for
                 }
             }
             else
@@ -631,6 +669,12 @@ public sealed partial class VmInstance
             if (exception is OperationCanceledException or X86Exception)
             {
                 throw;
+            }
+
+            if (exception is EngineException { Code: EngineErrorCodes.JspiUnavailable } jspi)
+            {
+                // ADR 0001 §5: a browser without JSPI cannot run unkernel at all; say so, not "start failed".
+                throw new X86Exception(X86ErrorCodes.EngineUnavailable, $"This browser cannot run the unkernel engine: {jspi.Message}", jspi);
             }
 
             throw exception is EngineException engineError

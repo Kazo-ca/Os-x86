@@ -35,6 +35,11 @@ manifest.json (format 1; unknown keys are ignored by readers):
 Chunk i is the bytes [i * chunkSize, min((i + 1) * chunkSize, size)) of the blob. Entry names:
 `kernel`, `initramfs`, `rootfs` for a Linux image, `disk` for a DOS disk.
 
+An unkernel image (Kazo Droid, ADR 0005) names its engine with --engine unkernel=<version> and
+stores its distribution file system uncompressed (--stored rootfs: the kernel reads it at random
+through its block device, with no zstd decoder): a stored entry has no rawSize nor blockSize, its
+bytes are the file itself and its sha256 is theirs. `engine` names exactly one engine Os-x86 knows.
+
 Usage (standard library only; Python 3.14 for compression.zstd, or the `zstandard` package):
 
     python -I images/tools/pack-image.py pack --image alpine-test --version 0.1.0 \\
@@ -57,6 +62,8 @@ from pathlib import Path
 
 MANIFEST_FORMAT = 1
 V86_VERSION = "0.5.473"  # tools/v86/vendor-v86.py: the engine this image is built for
+KNOWN_ENGINES = ("v86", "unkernel")  # ImageManifest of Os-x86 (ADR 0005): exactly one of them per image
+STORED_READ = 1024 * 1024
 DEFAULT_CHUNK_SIZE = 32 * 1024 * 1024
 DEFAULT_BLOCK_SIZE = 1024 * 1024
 DEFAULT_LEVEL = 19
@@ -81,8 +88,18 @@ MAX_FRAMES = 1 << 24
 
 
 class Zstd:
+    """zstd codec, loaded on first use so that packs of stored entries need no zstd module."""
+
     def __init__(self, level: int) -> None:
         self.level = level
+        self._compress = None
+        self._decompress = None
+        self.backend = "none"
+
+    def _load(self) -> None:
+        if self._compress is not None:
+            return
+        level = self.level
         try:
             from compression import zstd  # Python 3.14+
 
@@ -101,9 +118,11 @@ class Zstd:
             self.backend = "zstandard"
 
     def compress(self, data: bytes) -> bytes:
+        self._load()
         return self._compress(data)
 
     def decompress(self, frame: bytes) -> bytes:
+        self._load()
         return self._decompress(frame)
 
 
@@ -222,6 +241,24 @@ class BlobReader:
         return b"".join(pieces)
 
 
+def pack_stored_entry(source: Path, writer: ChunkWriter) -> dict:
+    """Copies source into the chunk writer as it is (an entry read at random by its engine)."""
+    raw_size = source.stat().st_size
+    if raw_size > MAX_ENTRY_BYTES:
+        raise SystemExit(f"{source}: {raw_size} bytes is more than this tool packs in one entry")
+    offset = writer.position
+    digest = hashlib.sha256()
+    with source.open("rb") as stream:
+        for block in iter(lambda: stream.read(STORED_READ), b""):
+            digest.update(block)
+            writer.write(block)
+    return {"offset": offset, "size": raw_size, "sha256": digest.hexdigest()}
+
+
+def is_stored(entry: dict) -> bool:
+    return "rawSize" not in entry and "blockSize" not in entry
+
+
 def read_seek_table(blob: BlobReader, entry: dict) -> list[tuple[int, int]]:
     end = entry["offset"] + entry["size"]
     if entry["size"] < 8 + SEEK_TABLE_FOOTER:
@@ -246,6 +283,10 @@ def read_seek_table(blob: BlobReader, entry: dict) -> list[tuple[int, int]]:
 
 def iterate_entry(blob: BlobReader, entry: dict, zstd: Zstd):
     """Yields the decompressed blocks of an entry, checking every frame against the seek table."""
+    if is_stored(entry):
+        for start in range(0, entry["size"], STORED_READ):
+            yield blob.read(entry["offset"] + start, min(STORED_READ, entry["size"] - start))
+        return
     frames = read_seek_table(blob, entry)
     position = entry["offset"]
     total = 0
@@ -285,7 +326,10 @@ def validate_manifest(manifest: dict) -> None:
     expect(manifest.get("format") == MANIFEST_FORMAT, f"format is not {MANIFEST_FORMAT}")
     expect(isinstance(manifest.get("image"), str) and IMAGE_ID_PATTERN.match(manifest["image"]) is not None, "bad image identifier")
     expect(isinstance(manifest.get("version"), str) and SEMVER_PATTERN.match(manifest["version"]) is not None, "version is not semver")
-    expect(isinstance(manifest.get("engine"), dict) and isinstance(manifest["engine"].get("v86"), str), "engine.v86 missing")
+    engine = manifest.get("engine")
+    expect(isinstance(engine, dict) and all(isinstance(value, str) and value for value in engine.values()), "engine is not an object of versions")
+    known = [name for name in engine if name in KNOWN_ENGINES]
+    expect(len(known) == 1, f"engine must name exactly one of {', '.join(KNOWN_ENGINES)} (has {', '.join(engine) or 'none'})")
     size, chunk_size, chunks = manifest.get("size"), manifest.get("chunkSize"), manifest.get("chunks")
     expect(isinstance(size, int) and size >= 0, "size is not a non-negative integer")
     expect(isinstance(chunk_size, int) and chunk_size > 0, "chunkSize is not a positive integer")
@@ -301,9 +345,10 @@ def validate_manifest(manifest: dict) -> None:
     for name, entry in files.items():
         expect(ENTRY_NAME_PATTERN.match(name) is not None, f"bad entry name {name!r}")
         expect(isinstance(entry, dict), f"files.{name} is not an object")
-        for key in ("offset", "size", "rawSize", "blockSize"):
+        keys = ("offset", "size") if is_stored(entry) else ("offset", "size", "rawSize", "blockSize")
+        for key in keys:
             expect(isinstance(entry.get(key), int) and entry[key] >= 0, f"files.{name}.{key} is not a non-negative integer")
-        expect(entry["blockSize"] > 0, f"files.{name}.blockSize is zero")
+        expect(is_stored(entry) or entry["blockSize"] > 0, f"files.{name}.blockSize is zero")
         expect(isinstance(entry.get("sha256"), str) and HEX_SHA256.fullmatch(entry["sha256"]) is not None, f"files.{name}.sha256 missing")
         expect(entry["offset"] == previous_end, f"files.{name} does not start where the previous entry ends")
         previous_end = entry["offset"] + entry["size"]
@@ -334,6 +379,13 @@ def parse_entries(specs: list[str]) -> list[tuple[str, Path]]:
     return entries
 
 
+def parse_engine(spec: str) -> dict:
+    name, separator, version = spec.partition("=")
+    if not separator or name not in KNOWN_ENGINES or SEMVER_PATTERN.match(version) is None:
+        raise SystemExit(f"--engine expects NAME=VERSION with NAME one of {', '.join(KNOWN_ENGINES)} and a semver; got {spec!r}")
+    return {name: version}
+
+
 def load_json_option(path: Path | None, what: str) -> dict | None:
     if path is None:
         return None
@@ -361,6 +413,11 @@ def command_pack(args: argparse.Namespace) -> int:
     if args.chunk_size <= 0 or args.block_size <= 0 or args.block_size > 1 << 30:
         raise SystemExit("chunk and block sizes must be positive (block size at most 1 GiB)")
     entries = parse_entries(args.entry)
+    engine = parse_engine(args.engine)
+    stored = set(args.stored)
+    unknown = stored - {name for name, _ in entries}
+    if unknown:
+        raise SystemExit(f"--stored names no entry: {', '.join(sorted(unknown))}")
     boot = load_json_option(args.boot_json, "boot")
     build = load_json_option(args.build_json, "build")
     output: Path = args.output
@@ -373,6 +430,10 @@ def command_pack(args: argparse.Namespace) -> int:
     writer = ChunkWriter(output, args.chunk_size)
     files: dict[str, dict] = {}
     for name, source in entries:
+        if name in stored:
+            files[name] = pack_stored_entry(source, writer)
+            print(f"  {name}: {files[name]['size']} bytes, stored")
+            continue
         files[name] = pack_entry(source, writer, zstd, args.block_size)
         entry = files[name]
         print(f"  {name}: {entry['rawSize']} -> {entry['size']} bytes ({100 * entry['size'] / max(1, entry['rawSize']):.1f} %)")
@@ -382,7 +443,7 @@ def command_pack(args: argparse.Namespace) -> int:
         "format": MANIFEST_FORMAT,
         "image": args.image,
         "version": args.version,
-        "engine": {"v86": V86_VERSION},
+        "engine": engine,
         "size": writer.position,
         "chunkSize": args.chunk_size,
         "chunks": [{"sha256": digest} for digest in writer.hashes],
@@ -459,10 +520,14 @@ def command_extract(args: argparse.Namespace) -> int:
 
 def command_info(args: argparse.Namespace) -> int:
     manifest = load_manifest(args.directory)
-    print(f"{manifest['image']} {manifest['version']} for v86 {manifest['engine']['v86']}: "
+    engine = next(name for name in manifest["engine"] if name in KNOWN_ENGINES)
+    print(f"{manifest['image']} {manifest['version']} for {engine} {manifest['engine'][engine]}: "
           f"{manifest['size']} bytes, {len(manifest['chunks'])} chunks of {manifest['chunkSize']}")
     for name, entry in manifest["files"].items():
-        print(f"  {name}: offset {entry['offset']}, {entry['size']} bytes packed, {entry['rawSize']} raw, blocks of {entry['blockSize']}")
+        if is_stored(entry):
+            print(f"  {name}: offset {entry['offset']}, {entry['size']} bytes stored")
+        else:
+            print(f"  {name}: offset {entry['offset']}, {entry['size']} bytes packed, {entry['rawSize']} raw, blocks of {entry['blockSize']}")
     if "boot" in manifest:
         print(f"  boot: {json.dumps(manifest['boot'])}")
     return 0
@@ -478,6 +543,8 @@ def main(argv: list[str] | None = None) -> int:
     pack.add_argument("--version", required=True, help="image version (semver)")
     pack.add_argument("--entry", action="append", default=[], metavar="NAME=PATH", help="an entry (kernel, initramfs, rootfs, disk, ...)")
     pack.add_argument("--output", required=True, type=Path, help="pack directory (chunks and manifest)")
+    pack.add_argument("--engine", default=f"v86={V86_VERSION}", metavar="NAME=VERSION", help=f"the engine of the image, one of {', '.join(KNOWN_ENGINES)} (default v86={V86_VERSION})")
+    pack.add_argument("--stored", action="append", default=[], metavar="NAME", help="store this entry uncompressed (read at random by unkernel)")
     pack.add_argument("--boot-json", type=Path, help="JSON object copied to manifest.boot")
     pack.add_argument("--build-json", type=Path, help="JSON object copied to manifest.build")
     pack.add_argument("--chunk-size", type=int, default=DEFAULT_CHUNK_SIZE)

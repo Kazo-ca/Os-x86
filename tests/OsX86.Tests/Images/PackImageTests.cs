@@ -137,6 +137,34 @@ public sealed class PackImageTests : IDisposable
         Assert.Contains("not a file", text, StringComparison.Ordinal);
     }
 
+    [SkippableFact]
+    public void An_unkernel_pack_names_its_engine_and_stores_its_distribution_uncompressed()
+    {
+        (_, string rootfs) = WriteEntries();
+        string pack = Path.Combine(_directory, "unkernel");
+        PythonTools.RunOrThrow(PythonTools.PackImage, "pack", "--image", "alpine-aarch64", "--version", "0.1.0",
+            "--engine", "unkernel=0.3.0", "--stored", "rootfs", "--entry", $"rootfs={rootfs}", "--output", pack, "--chunk-size", "100000");
+
+        using JsonDocument manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(pack, "manifest.json")));
+        JsonElement root = manifest.RootElement;
+        Assert.Equal("0.3.0", root.GetProperty("engine").GetProperty("unkernel").GetString());
+        Assert.False(root.GetProperty("engine").TryGetProperty("v86", out _));
+        JsonElement entry = root.GetProperty("files").GetProperty("rootfs");
+        Assert.False(entry.TryGetProperty("rawSize", out _));
+        Assert.Equal(new FileInfo(rootfs).Length, entry.GetProperty("size").GetInt64());
+        Assert.Equal(File.ReadAllBytes(rootfs), ReadBlob(pack, root.GetProperty("chunks").GetArrayLength()));
+        Assert.Contains("OK alpine-aarch64 0.1.0", PythonTools.RunOrThrow(PythonTools.PackImage, "check", pack), StringComparison.Ordinal);
+        Assert.Contains("for unkernel 0.3.0", PythonTools.RunOrThrow(PythonTools.PackImage, "info", pack), StringComparison.Ordinal);
+        Assert.Equal(OsX86.Engine.EngineKind.Unkernel, OsX86.Storage.ImageManifest.Parse(File.ReadAllText(Path.Combine(pack, "manifest.json"))).EngineKind);
+
+        (int exitCode, string text) = PythonTools.Run(PythonTools.PackImage, "pack", "--image", "x", "--version", "0.1.0", "--engine", "qemu=9.0.0", "--entry", $"rootfs={rootfs}", "--output", pack);
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("--engine", text, StringComparison.Ordinal);
+        (exitCode, text) = PythonTools.Run(PythonTools.PackImage, "pack", "--image", "x", "--version", "0.1.0", "--stored", "kernel", "--entry", $"rootfs={rootfs}", "--output", pack);
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("--stored", text, StringComparison.Ordinal);
+    }
+
     private (string Kernel, string Rootfs) WriteEntries()
     {
         var random = new Random(7);

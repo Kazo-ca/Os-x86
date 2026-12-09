@@ -69,6 +69,12 @@ internal sealed class WorkerMessage
 
     /// <summary><c>net</c>: the Ethernet frames the guest's card sent, base64, in order.</summary>
     public List<string>? Frames { get; set; }
+
+    /// <summary><c>pty-*</c> (unkernel): the id of the terminal session, chosen by the engine.</summary>
+    public int Pty { get; set; }
+
+    /// <summary><c>pty-exit</c> (unkernel): the program's exit code, null when a signal or a lost connection ended it.</summary>
+    public int? ExitCode { get; set; }
 }
 
 /// <summary>The cursor of the <c>screen</c> message.</summary>
@@ -378,6 +384,9 @@ internal static class WorkerProtocol
         public const string Disks = "disks";
         public const string Benchmark = "benchmark";
         public const string Net = "net";
+        public const string PtyOpened = "pty-opened";
+        public const string PtyOutput = "pty-output";
+        public const string PtyExit = "pty-exit";
     }
 
     public static string ReadScreen() => Serialize(new SimpleCommand("read-screen"));

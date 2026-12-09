@@ -23,7 +23,7 @@ public sealed partial class V86Engine
     {
         get
         {
-            lock (_lock)
+            lock (SyncRoot)
             {
                 return _screenSize;
             }
@@ -40,9 +40,9 @@ public sealed partial class V86Engine
     {
         get
         {
-            lock (_lock)
+            lock (SyncRoot)
             {
-                return _screenInput && _state == EngineState.Running;
+                return _screenInput && StateUnsafe == EngineState.Running;
             }
         }
     }
@@ -54,20 +54,20 @@ public sealed partial class V86Engine
     public async ValueTask SetScreenInputAsync(bool enabled, CancellationToken cancellationToken)
     {
         bool raise;
-        lock (_lock)
+        lock (SyncRoot)
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_state != EngineState.Running && enabled)
+            ObjectDisposedException.ThrowIf(IsDisposedUnsafe, this);
+            if (StateUnsafe != EngineState.Running && enabled)
             {
-                throw new EngineStateException(EngineOperation.Write, _state, $"Cannot turn the screen input on: the engine is {Name(_state)}.");
+                throw new EngineStateException(EngineOperation.Write, StateUnsafe, $"Cannot turn the screen input on: the engine is {Name(StateUnsafe)}.");
             }
         }
 
-        await _channel.PostAsync(WorkerProtocol.ScreenInput(enabled), cancellationToken).ConfigureAwait(false);
-        lock (_lock)
+        await Channel.PostAsync(WorkerProtocol.ScreenInput(enabled), cancellationToken).ConfigureAwait(false);
+        lock (SyncRoot)
         {
             _screenInput = enabled;
-            raise = enabled && !_screenInputReadyRaised && _state == EngineState.Running;
+            raise = enabled && !_screenInputReadyRaised && StateUnsafe == EngineState.Running;
             _screenInputReadyRaised |= raise;
         }
 
@@ -90,7 +90,7 @@ public sealed partial class V86Engine
             return;
         }
 
-        await _channel.PostAsync(WorkerProtocol.Pointer(input), cancellationToken).ConfigureAwait(false);
+        await Channel.PostAsync(WorkerProtocol.Pointer(input), cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -103,7 +103,7 @@ public sealed partial class V86Engine
             return;
         }
 
-        await _channel.PostAsync(WorkerProtocol.Keys(scancodes), cancellationToken).ConfigureAwait(false);
+        await Channel.PostAsync(WorkerProtocol.Keys(scancodes), cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -128,15 +128,27 @@ public sealed partial class V86Engine
     /// <summary>Whether a key or a pointer event may go to the guest now; refused with an exception when the engine is not running.</summary>
     private bool CanSendScreenInput()
     {
-        lock (_lock)
+        lock (SyncRoot)
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_state != EngineState.Running)
+            ObjectDisposedException.ThrowIf(IsDisposedUnsafe, this);
+            if (StateUnsafe != EngineState.Running)
             {
-                throw new EngineStateException(EngineOperation.Write, _state, $"Cannot send input: the engine is {Name(_state)}.");
+                throw new EngineStateException(EngineOperation.Write, StateUnsafe, $"Cannot send input: the engine is {Name(StateUnsafe)}.");
             }
 
             return _screenInput; // before a screen turned the input on, input is dropped (IVmScreen: ignored until ready)
+        }
+    }
+
+    /// <inheritdoc />
+    private protected override void OnScreenSizeUnsafe(ScreenSizeChangedEventArgs size) => _screenSize = size;
+
+    /// <inheritdoc />
+    private protected override void OnStateChangedUnsafe(EngineState state)
+    {
+        if (state == EngineState.Stopped)
+        {
+            ResetScreenUnsafe(); // a new start begins with no mode and the input of the screen off
         }
     }
 

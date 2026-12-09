@@ -5,7 +5,7 @@ using System.Threading.Channels;
 namespace OsX86.Engine.V86;
 
 /// <summary>
-/// A console port of <see cref="V86Engine"/>: fans the bytes of the worker out to every raw
+/// A console port of a <see cref="WorkerEngine"/> (v86 or unkernel): fans the bytes of the worker out to every raw
 /// reader, frames them into lines for every line reader, and sends writes through the engine.
 /// A reader is registered as soon as <see cref="ReadRawAsync"/> or <see cref="ReadLinesAsync"/>
 /// is called (not at the first enumeration), keeps a bounded queue (the oldest items are dropped

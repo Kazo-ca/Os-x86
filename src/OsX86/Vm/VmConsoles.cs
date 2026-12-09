@@ -180,6 +180,66 @@ internal sealed class AgentVmConsole : VmConsoleBase
 }
 
 /// <summary>
+/// A terminal session the engine opens itself (ADR 0005: unkernel's guest runs a pty server, no
+/// Os-x86 agent): a login shell on a pty of the guest, Ctrl+C by its line discipline, its exit code
+/// at the end (-1 when the VM stopped first).
+/// </summary>
+internal sealed class PtyVmConsole : VmConsoleBase
+{
+    private readonly IEnginePty _pty;
+
+    public PtyVmConsole(Guid vmId, VmApplication application, IEnginePty pty)
+        : base(vmId, application)
+    {
+        _pty = pty;
+    }
+
+    /// <inheritdoc />
+    public override bool IsSerial => false;
+
+    /// <inheritdoc />
+    public override Task<int> Exited => _pty.Exited;
+
+    /// <inheritdoc />
+    public override async IAsyncEnumerable<ReadOnlyMemory<byte>> ReadOutputAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (ReadOnlyMemory<byte> chunk in _pty.ReadOutputAsync(cancellationToken).ConfigureAwait(false))
+        {
+            yield return chunk;
+        }
+    }
+
+    /// <inheritdoc />
+    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _pty.WriteAsync(data, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            throw Translate(exception);
+        }
+    }
+
+    /// <inheritdoc />
+    public override async ValueTask ResizeAsync(int columns, int rows, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _pty.ResizeAsync(columns, rows, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            throw Translate(exception);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override ValueTask CloseAsync() => _pty.DisposeAsync();
+}
+
+/// <summary>
 /// The serial console of an image without agent (212 A): the whole <c>ttyS0</c> of the guest, shared
 /// with the boot messages; no exit code (0 when closed); Ctrl+C is the byte 0x03 the guest's line
 /// discipline turns into SIGINT, like the agent's ptys.

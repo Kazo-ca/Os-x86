@@ -127,6 +127,26 @@ pas besoin de zstd.
 - `check` recalcule tout : taille et SHA-256 de chaque morceau, table de chaque entrée,
   décompression et SHA-256 du contenu, `manifest.sha256`.
 
+## Images du moteur unkernel
+
+Chantier 2 de Kazo Droid ([ADR 0005](adr/0005-unkernel-engine-in-the-worker.md),
+[`moteur-unkernel.md`](moteur-unkernel.md)). Le manifeste nomme **un seul** moteur connu :
+`{"v86": …}` ou `{"unkernel": …}`. `pack-image.py pack` le prend de `--engine NOM=VERSION`
+(v86 par défaut). unkernel n'a pas de décodeur zstd : sa distribution est une entrée **stockée**
+(`--stored NOM`, répétable), copiée telle quelle dans le bloc, sans `rawSize` ni `blockSize`. Son
+`sha256` est celui de l'entrée. Un paquet dont toutes les entrées sont stockées se fait sans
+zstd ; `check`, `extract` et `info` les lisent aussi.
+
+```sh
+python -I images/tools/pack-image.py pack --image alpine-aarch64 --version 0.1.0 \
+  --engine unkernel=0.3.0 --stored rootfs --entry rootfs=alpine.erofs \
+  --boot-json boot.json --output pack
+```
+
+avec `boot.json` = `{"kind": "unkernel", "variant": "default", "disks": {"distro": "rootfs"},
+"memoryMiB": 256}`. La recette `images/alpine-aarch64/build-alpine-aarch64.py` fait tout cela
+pour l'image Alpine aarch64 de test.
+
 ## Les recettes
 
 ### linux-base (201 A)
