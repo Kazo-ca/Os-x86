@@ -29,7 +29,8 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 - Correctif 321 A ([série 33](serie-33-envoyee.md), issue #642, dépendances des Features dans les deux catalogues réduits) : fusionné dans `main` (PR #643, version 3.6.1) et dans `feature/base` (PR #645) le 2026-12-01. La publication de la 3.6.1 suit la vérification de `main`.
 - Code de l'ADR 0251, route du shell vers les apps à capacité d'exécution ([série 34](serie-34-envoyee.md), 312 à 316 et 318 A, 317 B), avec l'ADR d'ajustement 0289 : fusionné dans `feature/base` (PR #646) le 2026-12-01. La route n'a été essayée ni dans un navigateur, ni dans un vrai worker, ni avec BoxedWine.
 - Code de l'ADR 0252, le Terminal affiche un programme invité ([série 35](serie-35-envoyee.md), 330 à 336, 338 et 339 A, 337 sans bouton « Arrêter »), avec l'ADR d'ajustement 0290 : fusionné dans `feature/base` (PR #647) le 2026-12-02. Mode flux, `KazoVtConsole`, `KazoConsole.Terminal`, `X86ProgramHost`, onglets par VM ; `Os-x86.Interface` pris d'un flux local (`wasm2/KazoOs/local-feed/`, commit Os-x86 `e4b774d`). Pas encore essayé avec Os-x86 ni BoxedWine.
-- Code de l'ADR 0253, expéditeur marqué ([série 37](serie-37-envoyee.md), 340 à 345 A), avec l'ADR d'ajustement 0291 : fusionné dans `feature/base` (PR #648, commit `ab2bf0bc`) le 2026-12-07. `IAppExecutionContext.Sender`, `AppIntentDelivery.Sender`, ligne syslog `apps: launched`, propriété `sender-kind` du journal de l'usager. Prochain ADR libre : 0292.
+- Code de l'ADR 0253, expéditeur marqué ([série 37](serie-37-envoyee.md), 340 à 345 A), avec l'ADR d'ajustement 0291 : fusionné dans `feature/base` (PR #648, commit `ab2bf0bc`) le 2026-12-07. `IAppExecutionContext.Sender`, `AppIntentDelivery.Sender`, ligne syslog `apps: launched`, propriété `sender-kind` du journal de l'usager.
+- Code de l'ADR 0255, relais des identités et décisions d'une Feature ([série 38](serie-38-envoyee.md), 350 à 359 A), avec l'ADR d'ajustement 0292 : fusionné dans `feature/base` (PR #649, commit `206714af`) le 2026-12-08. `FlowIdentity`, codes de fermeture `4004` et `4003`, `POST /api/proxy/grants`, domaine `proxy-identities`, `KazoRelayIdentities.DecideAsync` et `RevokeAsync`, `KazoRelayAudit.ReadAsync`. Tests unitaires et E2E : aucun échec nouveau par rapport à `feature/base`. Prochain ADR libre : 0293.
 - Tout ce code est dans `main` de Kazo et publié en `v3.4.0-preview.2` à `.4`.
 
 **BoxedWine (dépôt Kazo-ca/Os-App-BoxedWine, série `j0/base`)**
@@ -62,7 +63,6 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 
 - **Kazo 3.6.1** : publiée le 2026-12-01 ; Os-x86 et BoxedWine l'épinglent (voir « Fait »).
   - L'issue Kazo #642 reste ouverte : la PR ne la ferme pas d'elle-même.
-- **Kazo 0255**, relais des identités et décisions d'une Feature ([série 38](serie-38-envoyee.md), 350 à 359 A) : PR Kazo-ca/Os#649 vers `feature/base` (ADR d'ajustement 0292 ; prochain ADR libre 0293), CI en cours ; tests unitaires : aucun échec nouveau par rapport à `feature/base`, E2E en cours de comparaison. À fusionner par toi quand la CI est verte.
 
 ## Reste à faire
 
@@ -74,7 +74,7 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 - Chantier 11, suite : programme DOS tapé dans le shell de Kazo (attend une version publiée de Kazo avec les ADR 0251 et 0252).
 - Chantier 12, suite : relais réel de Kazo et fenêtre de permission (attend le code Kazo des ADR 0255 et 0246 dans une version publiée).
 
-**Kazo** : le code des ADR 0249 et 0251 à 0255, un chantier par ADR, dans l'ordre 0249 (fait, dans `feature/base`, avec son correctif 283 B), 0254 (fait, dans `feature/base`), 0251 (fait, dans `feature/base`), 0252 (fait, dans `feature/base`), 0253 (fait, dans `feature/base`), 0255 (en cours) ; puis une version publiée de Kazo pour y épingler Os-x86.
+**Kazo** : le code des ADR 0249 et 0251 à 0255, un chantier par ADR, dans l'ordre 0249 (fait, dans `feature/base`, avec son correctif 283 B), 0254 (fait, dans `feature/base`), 0251 (fait, dans `feature/base`), 0252 (fait, dans `feature/base`), 0253 (fait, dans `feature/base`), 0255 (fait, dans `feature/base`). Reste : passer `feature/base` dans `main` et publier une version de Kazo pour y épingler Os-x86.
 
 **À régler par toi**
 - Activer GitHub Pages sur Os-x86 (source « GitHub Actions ») et la variable `OSX86_PUBLISH_PAGES=true`.
