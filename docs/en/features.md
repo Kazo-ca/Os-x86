@@ -35,3 +35,5 @@ Kept up to date by every PR (plan, section 12). Numbers in parentheses refer to 
 ## Planned
 
 Milestones 1 to 4 of the [plan](../conception/plan-2026-11-11.md), section 8: full BoxedWine and administration, graphical Linux and DOS, sound, inputs, graphical Windows (J3), end of V1.
+
+Android (series `android/base`, [Android plan](android-plan.md), ADRs [0001](adr/0001-second-engine-unkernel.md) to [0004](adr/0004-unkernel-guest-network.md), accepted on 2026-12-08): unkernel as a second engine (aarch64 Linux, and x86-64 programs through box64 or qemu-user), a generic screen session in `Ix86`, importing an image picked on the user's computer, the network of unkernel guests through the relay, and the Kazo Droid app (`Kazo-ca/Os-App-Droid`) that shows Android 17 (LineageOS 24) in a Kazo OS window.

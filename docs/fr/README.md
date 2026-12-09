@@ -12,6 +12,8 @@
 | [`reseau.md`](reseau.md) | Le réseau privé : commutateur par usager, plan d'adresses, espace réseau par préfixe et nftables, passerelle et relais (identité par flux), règles et fenêtre de permission, limites, journal, `x86 rules`, ce qui attend les ADR Kazo 0255 et 0246 |
 | [`vm.md`](vm.md) | Les VM : registre par usager, cycle de vie et délai de grâce, limite de mémoire, surveillance de l'agent, profils `.x86profile`, commandes `x86 vm`, `x86 shell`, `x86 profile` et leurs codes de sortie, ce qu'`Ix86` expose |
 | [`moteur.md`](moteur.md) | Le moteur v86 dans un Web Worker : `IEngine`, protocole, v86 vendorisé et correctifs, image Alpine de test, tests, sources et licences |
+| [`plan-android.md`](plan-android.md) | Le plan d'Android dans Kazo OS : unkernel comme second moteur, app Kazo Droid, image apportée par l'usager, chantiers et questions ouvertes |
+| [`adr/`](adr/README.md) | Les ADR propres à Os-x86 (0001 à 0004 : moteur unkernel, session d'écran, images apportées, réseau d'unkernel) |
 | [`../conception/`](../conception/) | La conception : plan approuvé, registre des décisions, séries de questions, ordre du jalon 0 (français seulement) |
 | [`../essais/`](../essais/) | Les rapports des prototypes de mesure (français seulement) |
 
