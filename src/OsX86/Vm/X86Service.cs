@@ -37,6 +37,9 @@ public sealed class X86Service : Ix86
     /// <summary>The user this service acts for.</summary>
     public Guid UserId { get; }
 
+    /// <summary>The image repository in the OPFS, where <see cref="ImportImageAsync"/> writes (ADR 0003); null on a host without storage.</summary>
+    public Storage.ImageStore? Images { get; init; }
+
     /// <inheritdoc />
     public string Version => FeatureVersion;
 
@@ -92,6 +95,11 @@ public sealed class X86Service : Ix86
     /// <inheritdoc />
     public ValueTask<IVmConsole> RunProgramAsync(ProgramRunOptions options, CancellationToken cancellationToken) =>
         Manager.RunProgramAsync(UserId, options, cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>Both scopes are open here; the Feature's service decides which ones an app may ask for.</remarks>
+    public ValueTask<ImageSummary> ImportImageAsync(object file, ImageScope scope, IProgress<ImportProgress>? progress, CancellationToken cancellationToken) =>
+        ImageImport.ImportAsync(Images, UserId, file, scope, progress, cancellationToken);
 
     private void OnInstanceStateChanged(object? sender, VmInstanceEventArgs<VmStateChangedEventArgs> e)
     {

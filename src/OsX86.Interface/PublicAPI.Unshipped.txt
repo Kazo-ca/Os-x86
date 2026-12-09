@@ -178,3 +178,51 @@ override OsX86.Interface.ProgramRunOptions.GetHashCode() -> int
 override OsX86.Interface.ProgramRunOptions.ToString() -> string!
 static OsX86.Interface.ProgramRunOptions.operator !=(OsX86.Interface.ProgramRunOptions? left, OsX86.Interface.ProgramRunOptions? right) -> bool
 static OsX86.Interface.ProgramRunOptions.operator ==(OsX86.Interface.ProgramRunOptions? left, OsX86.Interface.ProgramRunOptions? right) -> bool
+OsX86.Interface.ImageScope
+OsX86.Interface.ImageScope.Personal = 0 -> OsX86.Interface.ImageScope
+OsX86.Interface.ImageScope.Shared = 1 -> OsX86.Interface.ImageScope
+OsX86.Interface.ImageSummary
+OsX86.Interface.ImageSummary.<Clone>$() -> OsX86.Interface.ImageSummary!
+OsX86.Interface.ImageSummary.Deconstruct(out string! Image, out string! Version, out string! Engine, out long Size, out OsX86.Interface.ImageScope Scope) -> void
+OsX86.Interface.ImageSummary.Engine.get -> string!
+OsX86.Interface.ImageSummary.Engine.init -> void
+OsX86.Interface.ImageSummary.Equals(OsX86.Interface.ImageSummary? other) -> bool
+OsX86.Interface.ImageSummary.Image.get -> string!
+OsX86.Interface.ImageSummary.Image.init -> void
+OsX86.Interface.ImageSummary.ImageSummary(string! Image, string! Version, string! Engine, long Size, OsX86.Interface.ImageScope Scope) -> void
+OsX86.Interface.ImageSummary.Scope.get -> OsX86.Interface.ImageScope
+OsX86.Interface.ImageSummary.Scope.init -> void
+OsX86.Interface.ImageSummary.Size.get -> long
+OsX86.Interface.ImageSummary.Size.init -> void
+OsX86.Interface.ImageSummary.Version.get -> string!
+OsX86.Interface.ImageSummary.Version.init -> void
+OsX86.Interface.ImportPhase
+OsX86.Interface.ImportPhase.Completed = 2 -> OsX86.Interface.ImportPhase
+OsX86.Interface.ImportPhase.Copying = 1 -> OsX86.Interface.ImportPhase
+OsX86.Interface.ImportPhase.ReadingManifest = 0 -> OsX86.Interface.ImportPhase
+OsX86.Interface.ImportProgress
+OsX86.Interface.ImportProgress.<Clone>$() -> OsX86.Interface.ImportProgress!
+OsX86.Interface.ImportProgress.BytesCopied.get -> long
+OsX86.Interface.ImportProgress.BytesCopied.init -> void
+OsX86.Interface.ImportProgress.BytesTotal.get -> long
+OsX86.Interface.ImportProgress.BytesTotal.init -> void
+OsX86.Interface.ImportProgress.Deconstruct(out OsX86.Interface.ImportPhase Phase, out long BytesCopied, out long BytesTotal) -> void
+OsX86.Interface.ImportProgress.Equals(OsX86.Interface.ImportProgress? other) -> bool
+OsX86.Interface.ImportProgress.ImportProgress(OsX86.Interface.ImportPhase Phase, long BytesCopied, long BytesTotal) -> void
+OsX86.Interface.ImportProgress.Phase.get -> OsX86.Interface.ImportPhase
+OsX86.Interface.ImportProgress.Phase.init -> void
+OsX86.Interface.Ix86.ImportImageAsync(object! file, OsX86.Interface.ImageScope scope, System.IProgress<OsX86.Interface.ImportProgress!>? progress, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<OsX86.Interface.ImageSummary!>
+const OsX86.Interface.X86ErrorCodes.ImageIntegrity = "image-integrity" -> string!
+const OsX86.Interface.X86ErrorCodes.ImageInvalid = "image-invalid" -> string!
+const OsX86.Interface.X86ErrorCodes.StorageFull = "storage-full" -> string!
+override OsX86.Interface.ImageSummary.Equals(object? obj) -> bool
+override OsX86.Interface.ImageSummary.GetHashCode() -> int
+override OsX86.Interface.ImageSummary.ToString() -> string!
+override OsX86.Interface.ImportProgress.Equals(object? obj) -> bool
+override OsX86.Interface.ImportProgress.GetHashCode() -> int
+override OsX86.Interface.ImportProgress.ToString() -> string!
+static OsX86.Interface.ImageSummary.operator !=(OsX86.Interface.ImageSummary? left, OsX86.Interface.ImageSummary? right) -> bool
+static OsX86.Interface.ImageSummary.operator ==(OsX86.Interface.ImageSummary? left, OsX86.Interface.ImageSummary? right) -> bool
+static OsX86.Interface.ImportProgress.operator !=(OsX86.Interface.ImportProgress? left, OsX86.Interface.ImportProgress? right) -> bool
+static OsX86.Interface.ImportProgress.operator ==(OsX86.Interface.ImportProgress? left, OsX86.Interface.ImportProgress? right) -> bool
+const OsX86.Interface.X86ErrorCodes.AdministratorRequired = "admin-required" -> string!

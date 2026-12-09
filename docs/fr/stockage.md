@@ -277,12 +277,95 @@ n'accorde `persist()` sans geste de l'usager (E2), donc une image peut être év
 navigateur : `EstimateAsync` sert à l'afficher, la persistance et l'avertissement d'éviction
 relèvent de l'ADR 0250 de Kazo et du chantier 8.
 
+## Images apportées par l'usager (Kazo Droid, chantier 3, ADR 0003)
+
+Série `android/base`, branche `android/3-image-import`. Une image qu'Os-x86 ne télécharge pas
+(le paquet Android, environ 900 Mo) : l'usager la télécharge lui-même depuis le lien de l'app, puis
+la choisit dans une fenêtre (`<input type="file">`). Os-x86 la copie dans son dépôt, en la
+vérifiant morceau par morceau. [ADR 0003](adr/0003-images-brought-by-the-user.md).
+
+### Le fichier `.x86pack`
+
+Un zip **stocké** (sans compression, zip64 permis) qui contient le dossier d'un paquet tel que
+`pack-image.py` l'écrit : `manifest.json` (format 1, voir plus haut), puis `chunk-00000.bin`,
+`chunk-00001.bin`, … et d'autres fichiers (licences, sources, notes) que l'import ignore. Le
+moteur se dit dans `engine` comme pour une image v86 : `{"unkernel": "<version>"}` au lieu de
+`{"v86": "<version>"}`. Un manifeste qui ne nomme aucun des deux moteurs, ou les deux, est refusé
+(décision 169). L'outil `images/tools/make-x86pack.py <dossier> <sortie.x86pack>` vérifie chaque
+morceau contre son SHA-256 avant d'écrire le zip ([`images.md`](images.md#paquet-x86pack-adr-0003)).
+
+Une image `unkernel` ne démarre pas sur v86 : `ImageBoot.CreateStartOptions` répond
+`boot-unsupported` (le moteur unkernel est le chantier 2).
+
+### Comment ça marche
+
+`Ix86.ImportImageAsync(object file, ImageScope scope, IProgress<ImportProgress>?, CancellationToken)`,
+où `file` est un `IJSObjectReference` vers le `File` (ou le `Blob`) choisi. Le `File` passe au
+worker par clonage structuré (`storage-host.js`, `postWithFile`) : une référence, pas une copie de
+ses octets.
+
+1. `read-pack` : le worker lit la fin du fichier (le répertoire central du zip, zip64 compris),
+   refuse une entrée compressée, chiffrée ou en double, lit `manifest.json` (CRC-32 vérifié) et le
+   rend. Rien n'est écrit. Un fichier qui n'est pas un zip répond `pack-invalid`.
+2. Le C# valide le manifeste (`ImageManifest.Parse`). Un format, un moteur ou une taille inconnus
+   sont refusés sans rien écrire.
+3. `read-state` : si la même version est déjà complète avec le même manifeste, l'import s'arrête
+   là et rend l'image (rien n'est recopié).
+4. `estimate` : il faut au moins la taille de l'image plus 4 Mio de libre dans le quota du site,
+   sinon `quota-exceeded`, sans rien écrire. Un navigateur qui ne donne pas son quota laisse
+   passer ; les écritures diront alors `quota-exceeded`.
+5. `import` : sous le verrou de la version, le worker efface un dossier précédent, vérifie que
+   chaque morceau est dans le zip avec la bonne taille, puis lit chaque morceau (une tranche du
+   `File`, jamais plus d'un morceau en mémoire), calcule son SHA-256, le compare au manifeste et
+   l'écrit dans `image.bin`. Il écrit enfin l'état (tous les morceaux vérifiés) et les métadonnées
+   complètes : l'image importée a les mêmes fichiers qu'une image téléchargée, et `verify`,
+   `read-manifest` et le démarrage s'en servent de la même façon.
+6. En cas d'échec ou d'annulation, le dossier partiel est effacé (pas de reprise : le fichier est
+   local, recommencer est rapide). Un morceau altéré répond `chunk-integrity` et nomme le morceau.
+
+La progression : `ReadingManifest`, puis `Copying` (octets copiés et vérifiés sur le total), puis
+`Completed`. Le résultat est un `ImageSummary` (identifiant, version, moteur, taille, portée).
+
+### Portées
+
+| Portée | Dossier | Qui |
+| --- | --- | --- |
+| `Personal` | `osx86/users/<usager>/images/<image>/<version>/` | l'usager de l'app appelante (décision 128), dans ses propres droits |
+| `Shared` | `osx86/images/<image>/<version>/` | un admin authentifié (124.4) |
+
+Par `Ix86`, une app a besoin de la permission `x86.vm.use`. **Provisoire, en attente de la
+réponse de Benoit (question 1 du chantier)** : `Ix86` n'accepte que `Personal` ; `Shared` répond
+`admin-required`, parce qu'un service de Feature ne peut pas ouvrir l'authentification de Kazo
+(ADR 0247 de Kazo). L'import partagé viendra par la page d'admin ou la commande d'admin. Le
+`user` du protocole (32 chiffres hexadécimaux) choisit le dépôt personnel pour `read-state`,
+`read-manifest`, `delete`, `list`, `verify` et `import` ; le verrou d'une image personnelle porte
+aussi l'usager.
+
+Codes d'erreur d'`Ix86` : `image-invalid` (paquet ou manifeste invalide), `unsupported-format`,
+`image-integrity` (fichier altéré), `storage-full` (quota), `admin-required`, `storage-failed`.
+
+### Disque de données d'une VM
+
+Une VM unkernel (Android) écrit dans son propre disque, pas dans une couche au-dessus de l'image :
+`osx86/layers/<jeu>/data.layer`, dans le jeu de couches de la VM. Il est donc compté par
+`list-layers` et effacé avec la VM par `delete-layers`. Ses métadonnées disent `kind: "disk"`.
+`ImageStore.CreateDataDiskAsync(jeu, manifeste, taille)` le crée vide à sa taille (1 Mio à 64 Gio,
+multiple de 512 ; le quota est vérifié avant) et rend un `DataDisk` (jeu, octets, créé ou non,
+chemin). Un disque déjà là est rendu tel quel, avec ses données, quelle que soit la taille
+demandée. Le moteur unkernel (chantier 2) ouvre ce chemin au démarrage de la VM.
+
+### Mesures
+
+Import d'un `.x86pack` de 1 Gio (33 morceaux de 32 Mio) dans Chromium sans tête, sur la machine
+de développement : 5,2 à 5,5 s, vérification comprise (environ 190 Mio/s). Le même fichier avec un
+octet changé au milieu est refusé au 17e morceau (`chunk-integrity`) et ne laisse rien.
+
 ## Erreurs
 
 `StorageException` avec un code de `StorageErrorCodes` : `opfs-unavailable`,
 `manifest-fetch-failed`, `manifest-integrity`, `manifest-invalid`, `format-unsupported`,
 `chunk-integrity`, `network`, `http`, `write-failed`, `quota-exceeded`, `locked`, `not-found`,
-`protocol`, `worker-error`, `disposed`. Une annulation est une `OperationCanceledException`. Une
+`protocol`, `worker-error`, `disposed`, `pack-invalid` (ADR 0003). Une annulation est une `OperationCanceledException`. Une
 erreur du worker hors de toute requête (plantage, message mal formé) est remontée par
 `UnroutedErrorReported` et fait échouer les requêtes en attente.
 
@@ -304,6 +387,17 @@ erreur du worker hors de toute requête (plantage, message mal formé) est remon
   développement : 800 Mio en 7 s avec les pannes, reprise de 22 morceaux sur 26 en 3,7 s. Hors de
   la suite `unit` ; la CI le lance sur les chemins du moteur et du stockage, chaque nuit et à la
   demande (`guest-tests.yml`).
+- `ImageStoreImportTests` (`unit`) : l'import contre le worker simulé (ordre des commandes,
+  portée personnelle, image déjà complète, quota, manifeste refusé, erreurs, annulation), le
+  disque de données, le moteur `unkernel`. `FeatureServiceTests` : la permission, `Shared`
+  refusé, les codes d'erreur d'`Ix86`.
+- `ImageImportTests` (`guest`) : un `.x86pack` de 1 Gio écrit par `TestPacks` (zip stocké de
+  .NET, octets pseudo-aléatoires, jamais commis ; `OSX86_IMPORT_TEST_MIB` pour changer la taille)
+  est choisi dans `storage.html` par Playwright, importé, vérifié et listé ; le même fichier
+  altéré d'un octet est refusé et le dossier effacé ; un fichier qui n'est pas un zip répond
+  `pack-invalid` ; l'import personnel va sous le dossier de l'usager ; un paquet refait par
+  `make-x86pack.py` s'importe aussi. Un second test crée le disque de données d'une VM, le
+  retrouve intact et le voit partir avec `delete-layers`.
 - À la main : servir la racine du dépôt et ouvrir `tests/OsX86.Tests/Storage/storage.html`.
 
 ## Décisions prises dans ce chantier

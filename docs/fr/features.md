@@ -31,6 +31,7 @@ Tenu à chaque PR (plan, section 12). Les numéros entre parenthèses renvoient 
 | `./hello.exe` tapé au terminal (route du shell, Terminal plein écran) | 10, puis ADR Kazo 0251 et 0252 | 162 A, 240 D, 245 B, 251 A |
 | Relais réel de Kazo (identité par flux), fenêtre de permission et page des règles dans Kazo | ADR Kazo 0255 et 0246, chantier 8 | 161, 174 A, 176 A |
 | BoxedWine minimal (dépôt séparé) | 13 | 51 D, 62 B |
+| Import d'une image apportée par l'usager (`.x86pack`, `Ix86.ImportImageAsync`, SHA-256 par morceau, quota vérifié avant, portée personnelle ; partagée en attente de la question 1), moteur `unkernel` dans le manifeste, outil `make-x86pack.py`, disque de données par VM ([`stockage.md`](stockage.md#images-apportées-par-lusager-kazo-droid-chantier-3-adr-0003)) | Android 3 (PR vers `android/base`) | ADR 0003 ; 124.4, 128, 169 |
 
 ## Prévues
 

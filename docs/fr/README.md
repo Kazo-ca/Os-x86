@@ -11,6 +11,7 @@
 | [`programmes.md`](programmes.md) | Les préfixes, la détection du type d'un programme et les types MIME, `x86 detect`, `x86 prefix`, `x86 run`, la session Wine d'un préfixe, ce qu'`Ix86` ajoute ; les programmes DOS dans le terminal (VM FreeDOS, écran, clavier et accords, mode graphique) |
 | [`reseau.md`](reseau.md) | Le réseau privé : commutateur par usager, plan d'adresses, espace réseau par préfixe et nftables, passerelle et relais (identité par flux), règles et fenêtre de permission, limites, journal, `x86 rules`, ce qui attend les ADR Kazo 0255 et 0246 |
 | [`vm.md`](vm.md) | Les VM : registre par usager, cycle de vie et délai de grâce, limite de mémoire, surveillance de l'agent, profils `.x86profile`, commandes `x86 vm`, `x86 shell`, `x86 profile` et leurs codes de sortie, ce qu'`Ix86` expose |
+| [`stockage.md`](stockage.md) | Le stockage : manifeste d'images, téléchargement vérifié, dépôt OPFS, couches d'écriture, état de chaque usager, catalogue des images connues ; images apportées par l'usager (`.x86pack`, ADR 0003) et disque de données d'une VM |
 | [`moteur.md`](moteur.md) | Le moteur v86 dans un Web Worker : `IEngine`, protocole, v86 vendorisé et correctifs, image Alpine de test, tests, sources et licences |
 | [`plan-android.md`](plan-android.md) | Le plan d'Android dans Kazo OS : unkernel comme second moteur, app Kazo Droid, image apportée par l'usager, chantiers et questions ouvertes |
 | [`adr/`](adr/README.md) | Les ADR propres à Os-x86 (0001 à 0004 : moteur unkernel, session d'écran, images apportées, réseau d'unkernel) |
