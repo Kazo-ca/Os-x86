@@ -71,6 +71,9 @@ public sealed record EngineStartOptions
     /// Whether the guest gets a network card (virtio-net) whose frames go to the host through
     /// <see cref="INetworkEngine"/> (work item 12, decision 161 A): never a relay URL, so v86 has no
     /// network adapter of its own and the guest cannot reach anything but the private switch (E6).
+    /// For an engine that leaves at the level of connections (unkernel, ADR 0004 of Os-x86), it says
+    /// that the guest gets the network of <see cref="IConnectionNetworkEngine"/>: its connections go
+    /// to the relay through the user's rules, never to a Wisp server.
     /// </summary>
     public bool Network { get; init; }
 

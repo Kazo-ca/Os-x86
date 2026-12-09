@@ -32,6 +32,14 @@ public interface IRelayConnector
     /// <summary>Opens a flow.</summary>
     /// <exception cref="RelayException">The relay refused or could not reach the destination.</exception>
     ValueTask<IRelayStream> ConnectAsync(RelayFlowRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether a flow may name its destination by a host name, which the relay resolves (the relay
+    /// of Kazo pins the DNS on the server, ADR 0255). <see langword="false"/> when there is no relay:
+    /// a guest's name lookup then fails at once (ADR 0004 of Os-x86 §2: without a relay, a name does
+    /// not resolve).
+    /// </summary>
+    bool ResolvesNames => true;
 }
 
 /// <summary>A refusal or failure of the relay.</summary>
@@ -87,6 +95,9 @@ public sealed class UnavailableRelay : IRelayConnector
 {
     /// <summary>The only instance.</summary>
     public static UnavailableRelay Instance { get; } = new();
+
+    /// <summary>Never: without a relay, a name does not resolve (ADR 0004 of Os-x86 §2).</summary>
+    public bool ResolvesNames => false;
 
     /// <inheritdoc />
     public ValueTask<IRelayStream> ConnectAsync(RelayFlowRequest request, CancellationToken cancellationToken) =>

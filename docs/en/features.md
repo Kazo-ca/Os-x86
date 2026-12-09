@@ -31,6 +31,7 @@ Kept up to date by every PR (plan, section 12). Numbers in parentheses refer to 
 | `./hello.exe` typed in the terminal (shell route, full-screen Terminal) | 10, then Kazo ADR 0251 and 0252 | 162 A, 240 D, 245 B, 251 A |
 | Kazo's real relay (identity per flow), permission window and rules page in Kazo | Kazo ADR 0255 and 0246, work item 8 | 161, 174 A, 176 A |
 | Minimal BoxedWine (separate repository) | 13 | 51 D, 62 B |
+| Network of unkernel guests (Android): the worker's network backend, DNS by fake addresses and decision by name, gateway and relay shared with v86, no UDP ([`unkernel-network.md`](unkernel-network.md)); the end-to-end test waits for the unkernel engine | Android 4, then Android 2 | ADR 0004 |
 | `IVmScreen` screen session ([`screen.md`](screen.md)): contract and v86 screen done; unkernel screen, standard input of programs | Android 5 (after 2 for unkernel) | ADR 0002 |
 
 ## Planned

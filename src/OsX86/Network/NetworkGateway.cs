@@ -23,6 +23,9 @@ internal interface IGatewayHost
 
     /// <summary>Reports an error of a background task.</summary>
     void ReportError(Exception exception);
+
+    /// <summary>The flows of the user's unkernel VMs (ADR 0004 of Os-x86), counted with the gateway's for the per-user limit.</summary>
+    int ConnectionFlowCount { get; }
 }
 
 /// <summary>
@@ -242,7 +245,7 @@ internal sealed class NetworkGateway
         string host = key.RemoteIp.ToString();
         string? refusal = !_limits.AllowedPorts.Contains(key.RemotePort) ? NetworkJournalReasons.Port
             : _flows.Values.Count(flow => flow.Identity == source.Identity) >= _limits.MaxFlowsPerIdentity ? NetworkJournalReasons.FlowsPerIdentity
-            : _flows.Count >= _limits.MaxFlowsPerUser ? NetworkJournalReasons.FlowsPerUser
+            : _flows.Count + _host.ConnectionFlowCount >= _limits.MaxFlowsPerUser ? NetworkJournalReasons.FlowsPerUser
             : null;
         if (refusal is not null)
         {
