@@ -4,6 +4,8 @@
 
 ## Non publié (0.1.0, jalon 0)
 
+- Image `linux-base` : `linux-virt` épinglé sur 6.18.67-r0 (avant : 6.18.66-r0), Alpine ayant remplacé le paquet épinglé (`apk fetch` échouait dans la CI).
+- Session d'écran (chantier 5 d'Android, ADR 0002) : `Ix86.OpenScreenAsync` et `IVmScreen` (une session par VM, application de la VM, `AttachAsync`, `DetachAsync`, `ResizeAsync`, pointeur, clavier avec touches système, son gardé par VM, `ModeChanged`, `InputReady`, `Closed`, capacités), codes `screen-busy` et `screen-closed`, permission `x86.vm.use` ; `IScreenEngine` et l'écran de v86 (`Ps2KeyMap`, commandes `screen-input` et `pointer` du worker, `vga-display.js` qui dessine le texte en 9×16 et les couches graphiques de v86) ; tests `unit` et Node. L'écran d'unkernel attend le chantier 2, l'entrée standard des programmes attend les questions Q1 et Q2. Voir [`ecran.md`](ecran.md).
 - Plan Android validé (série `android/base`, app Kazo Droid ; la Feature passera sous « MIT AND GPL-2.0-only » avec le noyau d'unkernel) : [`plan-android.md`](plan-android.md) et premières ADR d'Os-x86, 0001 à 0004 (moteur unkernel, session d'écran générique, images apportées par l'usager, réseau des invités unkernel). Aucun code.
 - Squelette du dépôt sur le modèle `kazoos-solution` de Kazo OS : sous-module Kazo OS épinglé sur `v3.2.1`, projets `OsX86.Interface`, `OsX86`, `OsX86.Feature`, hôte `OsX86.Os`, tests, CI.
 - Commande `x86` (`--version`, `vm list`) et contrat `Ix86` (version, liste des VM).

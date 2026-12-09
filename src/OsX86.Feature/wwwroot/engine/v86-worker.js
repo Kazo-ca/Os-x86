@@ -1,8 +1,9 @@
 // Os-x86 engine worker: hosts v86 in a Web Worker (milestone 0, work items 2, 6a and 11; plan section
 // 1.1, decision D3, trials E1/E5/E14). Started by v86-host.js; the C# side (V86Engine) speaks the
 // protocol below through it. v86 (../v86/libv86.js, vendored with its patches) is loaded with
-// importScripts after the "init" message, with zstd-seekable.js, disk.js and vga-text.js next to
-// this file (vga-text.js: the only reader of v86's internal VGA fields, decision 218 A).
+// importScripts after the "init" message, with zstd-seekable.js, disk.js, vga-text.js and
+// vga-display.js next to this file (vga-text.js: the only reader of v86's internal VGA fields,
+// decision 218 A; vga-display.js draws the guest screen on the attached canvas, ADR 0002).
 // Everything the guest boots comes from the image payload in the OPFS (the only storage fast
 // enough for a VM, trial E2), read with a SyncAccessHandle, which only exists in a worker: the
 // kernel and the initramfs are decompressed whole, the disks are read by frames on demand
@@ -26,6 +27,11 @@
 //     {type:"write", channel:"serial0"|"virtio0".."virtio3", data:<base64>}
 //     {type:"read-screen"}                             the VGA text screen (trial E14)
 //     {type:"keys", codes:[0..255,...]}                PS/2 scancodes (set 1) for the keyboard, when the start allowed it
+//                                                      or a screen turned its input on
+//     {type:"screen-input", enabled}                   the screen session (ADR 0002) turns the window's input on or off
+//     {type:"pointer", action:"down"|"move"|"up"|"cancel"|"wheel", kind, id, x, y, buttons, wheelX, wheelY}
+//                                                      one pointer event of the screen, in guest pixels; becomes PS/2
+//                                                      movements and clicks, and VMware absolute positions
 //     {type:"query-disks"}                             the disk and cache counters
 //     {type:"disk-benchmark", disk, sequentialMiB, randomReads}   reads outside the guest, for the measures
 //     {type:"net", frames:[<base64>,...]}              Ethernet frames for the guest's card, in order
@@ -65,13 +71,17 @@ const BENCHMARK_MAX_MIB = 1024;
 const BENCHMARK_MAX_READS = 100000;
 const NET_MAX_FRAME = 1514; // 1500 bytes of payload and the Ethernet header (no tag, no jumbo frame)
 const NET_MAX_BATCH = 64; // frames in one "net" message
+const POINTER_MAX = 8192; // the largest guest position of a pointer event
+const WHEEL_MAX_STEPS = 7; // what one PS/2 wheel packet can carry
 
 let urls = null;
 let emulator = null;
 let state = STATES.stopped;
 let generation = 0; // incremented by every start and stop, to drop stale v86 events
 let pausing = false; // a pause is in progress: the next emulator-stopped is not a crash
-let canvas = null;
+let display = null; // the OsX86VgaDisplay.Display drawing on the attached canvas (created by init)
+let screenInput = false; // a screen session turned the window's input on (ADR 0002)
+let pointer = { x: 0, y: 0, buttons: 0, known: false }; // the last pointer position and buttons sent to the guest
 let lastScreenSize = null;
 let serialBuffer = [];
 let serialFlushTimer = null;
@@ -238,21 +248,8 @@ function applyScreenSize(size) {
   if (size[2] === 0) {
     resizeTextScreen(size[0], size[1]);
   }
-  if (!canvas) {
-    return;
-  }
-  // Text mode: 9x16 cells; graphical mode: the mode's own size. Cleared to black until the
-  // graphical guests of the next milestones draw the VGA buffer here.
-  const width = size[2] === 0 ? size[0] * 9 : size[0];
-  const height = size[2] === 0 ? size[1] * 16 : size[1];
-  if (width > 0 && height > 0 && (canvas.width !== width || canvas.height !== height)) {
-    canvas.width = width;
-    canvas.height = height;
-  }
-  const context = canvas.getContext("2d");
-  if (context) {
-    context.fillStyle = "#000";
-    context.fillRect(0, 0, canvas.width, canvas.height);
+  if (display) {
+    display.setSize(size); // text: 9x16 cells; graphical: the mode's own size (vga-display.js)
   }
 }
 
@@ -279,8 +276,8 @@ function readScreen() {
 
 /** Sends PS/2 scancodes to the guest keyboard (set 1, as v86's keyboard_send_scancodes takes them). */
 function sendKeys(codes) {
-  if (!keyboardEnabled) {
-    fail("invalid-state", "the keyboard of this guest is not enabled (only the DOS way sends keys)", false);
+  if (!keyboardEnabled && !screenInput) {
+    fail("invalid-state", "the keyboard of this guest is not enabled (only the DOS way and an open screen send keys)", false);
     return;
   }
   if (!emulator || state !== STATES.running) {
@@ -292,6 +289,63 @@ function sendKeys(codes) {
     return;
   }
   emulator.keyboard_send_scancodes(codes);
+}
+
+/** Turns the input of a screen session on or off; off releases the buttons the guest thinks are held. */
+function setScreenInput(enabled) {
+  screenInput = enabled === true;
+  if (!screenInput && emulator && pointer.buttons !== 0) {
+    emulator.bus.send("mouse-click", [false, false, false]);
+  }
+  pointer = { x: 0, y: 0, buttons: 0, known: false };
+}
+
+function finite(value, max) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(-max, Math.min(max, number)) : 0;
+}
+
+/**
+ * One pointer event of the screen (ADR 0002). v86's PS/2 mouse is relative: a position becomes the
+ * movement since the last one (y grows upwards in PS/2). The same position also goes out as an
+ * absolute one, which a guest with the VMware pointer driver follows exactly. A touch or a pen is
+ * the main button. Dropped while no screen turned the input on, or while the guest is not running.
+ */
+function sendPointer(message) {
+  if (!screenInput || !emulator || state !== STATES.running) {
+    return;
+  }
+  const bus = emulator.bus;
+  const action = String(message.action || "");
+  if (action === "wheel") {
+    const steps = finite(message.wheelY, 100);
+    if (steps !== 0) {
+      const count = Math.min(WHEEL_MAX_STEPS, Math.max(1, Math.round(Math.abs(steps))));
+      bus.send("mouse-wheel", [steps > 0 ? -count : count, 0]); // v86: positive = up the page
+    }
+    return;
+  }
+  if (!["down", "move", "up", "cancel"].includes(action)) {
+    fail("protocol", `unknown pointer action ${action}`, false);
+    return;
+  }
+  const x = Math.max(0, finite(message.x, POINTER_MAX));
+  const y = Math.max(0, finite(message.y, POINTER_MAX));
+  if (pointer.known && (x !== pointer.x || y !== pointer.y)) {
+    bus.send("mouse-delta", [x - pointer.x, -(y - pointer.y)]);
+  }
+  const pixels = display ? display.pixels() : null;
+  if (pixels) {
+    bus.send("mouse-absolute", [Math.min(x, pixels[0]), Math.min(y, pixels[1]), pixels[0], pixels[1]]);
+  }
+  pointer.x = x;
+  pointer.y = y;
+  pointer.known = true;
+  const buttons = action === "cancel" ? 0 : Number(message.buttons) & 7;
+  if (buttons !== pointer.buttons) {
+    pointer.buttons = buttons;
+    bus.send("mouse-click", [(buttons & 1) !== 0, (buttons & 4) !== 0, (buttons & 2) !== 0]); // left, middle, right
+  }
 }
 
 // --- image sources and disks -------------------------------------------------------------------
@@ -596,6 +650,10 @@ async function start(options) {
     netBatch = [];
     const instance = new V86(buildConfig(options, kind, image));
     emulator = instance;
+    setScreenInput(false);
+    if (display) {
+      display.setEmulator(instance);
+    }
     attachListeners(instance, myGeneration);
   } catch (error) {
     emulator = null;
@@ -609,6 +667,11 @@ function destroyEmulator(reason) {
   const instance = emulator;
   emulator = null;
   generation++;
+  setScreenInput(false);
+  lastScreenSize = null;
+  if (display) {
+    display.setEmulator(null);
+  }
   flushSerial();
   if (instance) {
     try {
@@ -695,12 +758,14 @@ function init(v86Urls) {
       new URL("./zstd-seekable.js", self.location.href).href,
       new URL("./disk.js", self.location.href).href,
       new URL("./vga-text.js", self.location.href).href,
+      new URL("./vga-display.js", self.location.href).href,
       candidate.libUrl);
   } catch (error) {
     fail("v86-load-failed", `${candidate.libUrl}: ${error && error.message ? error.message : error}`, true);
     return;
   }
   urls = candidate;
+  display = new self.OsX86VgaDisplay.Display();
   send({ type: "ready" });
 }
 
@@ -752,6 +817,12 @@ onmessage = async (event) => {
       case "keys":
         sendKeys(message.codes);
         break;
+      case "screen-input":
+        setScreenInput(message.enabled === true);
+        break;
+      case "pointer":
+        sendPointer(message);
+        break;
       case "net":
         receiveFrames(message.frames);
         break;
@@ -766,13 +837,18 @@ onmessage = async (event) => {
           fail("protocol", "attach-canvas is not a protocol command", false);
           break;
         }
-        canvas = message.canvas;
-        if (lastScreenSize) {
-          applyScreenSize(lastScreenSize);
+        if (display) {
+          display.attach(message.canvas);
+          display.setEmulator(emulator);
+          if (lastScreenSize) {
+            display.setSize(lastScreenSize);
+          }
         }
         break;
       case "detach-canvas":
-        canvas = null;
+        if (display) {
+          display.detach();
+        }
         break;
       default:
         fail("protocol", `unknown message type ${message.type}`, false);
