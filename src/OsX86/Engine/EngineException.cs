@@ -59,6 +59,21 @@ public static class EngineErrorCodes
 
     /// <summary>The manifest has no boot section the engine can follow (missing, unknown kind, missing file).</summary>
     public const string BootUnsupported = "boot-unsupported";
+
+    /// <summary>The browser cannot run unkernel: no JavaScript Promise Integration (JSPI), or no 64-bit WebAssembly (ADR 0001 §5).</summary>
+    public const string JspiUnavailable = "jspi-unavailable";
+
+    /// <summary>The vendored unkernel SDK or its kernel could not be loaded in the worker.</summary>
+    public const string UnkernelLoadFailed = "unkernel-load-failed";
+
+    /// <summary>unkernel refused the configuration or the kernel failed while it booted.</summary>
+    public const string UnkernelBootFailed = "unkernel-boot-failed";
+
+    /// <summary>Fewer processors than asked: the page is not cross-origin isolated (not fatal: the VM runs on what it got).</summary>
+    public const string CpusLimited = "cpus-limited";
+
+    /// <summary>A terminal session of the guest (<see cref="IPtyEngine"/>) could not be opened, or failed.</summary>
+    public const string PtyFailed = "pty-failed";
 }
 
 /// <summary>An error reported by an engine, with the code of <see cref="EngineErrorCodes"/> that names it.</summary>

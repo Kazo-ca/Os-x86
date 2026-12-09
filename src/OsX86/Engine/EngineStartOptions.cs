@@ -1,3 +1,5 @@
+using OsX86.Engine.Unkernel;
+
 namespace OsX86.Engine;
 
 /// <summary>
@@ -28,7 +30,17 @@ public sealed record EngineStartOptions
     /// <summary>The default kernel command line: serial console, v86's stable TSC, no mitigations in an emulator.</summary>
     public const string DefaultKernelCommandLine = "console=ttyS0 tsc=reliable mitigations=off";
 
-    /// <summary>What boots.</summary>
+    /// <summary>
+    /// The engine these options are for (ADR 0001 §2). The memory, <see cref="VirtioConsole"/> and
+    /// <see cref="Network"/> are common; the boot files, the disks, the VGA, the frame cache and the
+    /// keyboard are v86's; <see cref="Unkernel"/> is unkernel's.
+    /// </summary>
+    public EngineKind Engine { get; init; } = EngineKind.V86;
+
+    /// <summary>The part of an unkernel start (required with <see cref="EngineKind.Unkernel"/>, refused with v86).</summary>
+    public UnkernelStartOptions? Unkernel { get; init; }
+
+    /// <summary>What boots (v86).</summary>
     public EngineBootKind Kind { get; init; } = EngineBootKind.Linux;
 
     /// <summary>OPFS path of a kernel (bzImage) read whole; or give <see cref="Kernel"/>.</summary>
@@ -80,9 +92,31 @@ public sealed record EngineStartOptions
     /// <summary>The initramfs to boot: <see cref="Initrd"/>, or the whole file of <see cref="InitrdPath"/>.</summary>
     public EngineFileSource? EffectiveInitrd => Initrd ?? (InitrdPath is null ? null : EngineFileSource.WholeFile(InitrdPath));
 
+    /// <summary>
+    /// What a run with these options takes from the memory budget (decision 165 A), in MiB: the guest
+    /// memory for v86, plus the overhead of the kernel and its processors for unkernel (ADR 0001 §4).
+    /// </summary>
+    public int BudgetMiB => Engine == EngineKind.Unkernel && Unkernel is { } unkernel ? unkernel.BudgetMiB(MemoryMiB) : MemoryMiB;
+
     /// <summary>Checks the options; throws <see cref="ArgumentException"/> naming the first invalid one.</summary>
     public void Validate()
     {
+        if (!Enum.IsDefined(Engine))
+        {
+            throw new ArgumentOutOfRangeException(nameof(Engine), Engine, "Unknown engine.");
+        }
+
+        if (Engine == EngineKind.Unkernel)
+        {
+            ValidateUnkernel();
+            return;
+        }
+
+        if (Unkernel is not null)
+        {
+            throw new ArgumentException("The unkernel options are for an unkernel start only.", nameof(Unkernel));
+        }
+
         ValidateBootFiles();
         ValidateDisks();
         if (MemoryMiB is < MinimumMemoryMiB or > MaximumMemoryMiB)
@@ -103,6 +137,36 @@ public sealed record EngineStartOptions
         if (string.IsNullOrWhiteSpace(KernelCommandLine) || KernelCommandLine.Contains('\n', StringComparison.Ordinal))
         {
             throw new ArgumentException("The kernel command line must be a single non-empty line.", nameof(KernelCommandLine));
+        }
+    }
+
+    private void ValidateUnkernel()
+    {
+        (Unkernel ?? throw new ArgumentException("An unkernel start needs its unkernel options.", nameof(Unkernel))).Validate();
+        if (MemoryMiB is < UnkernelStartOptions.MinimumMemoryMiB or > MaximumMemoryMiB)
+        {
+            throw new ArgumentOutOfRangeException(nameof(MemoryMiB), MemoryMiB, $"The memory of an unkernel VM must be between {UnkernelStartOptions.MinimumMemoryMiB} and {MaximumMemoryMiB} MiB.");
+        }
+
+        // v86's boot files, disks and keyboard mean nothing to unkernel: refused rather than ignored.
+        if (KernelPath is not null || InitrdPath is not null || Kernel is not null || Initrd is not null || Kind != EngineBootKind.Linux)
+        {
+            throw new ArgumentException("An unkernel start boots its bundled kernel: no kernel, initramfs or DOS boot.", nameof(Kernel));
+        }
+
+        if (Disks is null || Disks.Count != 0)
+        {
+            throw new ArgumentException("An unkernel start has no v86 disk: the distribution image is in the unkernel options.", nameof(Disks));
+        }
+
+        if (Keyboard)
+        {
+            throw new ArgumentException("An unkernel guest is reached through its terminals, not through scancodes.", nameof(Keyboard));
+        }
+
+        if (Network)
+        {
+            throw new ArgumentException("The network of an unkernel guest comes with work item 4 (ADR 0004).", nameof(Network));
         }
     }
 
