@@ -19,6 +19,7 @@ public sealed partial class VmInstance
     private readonly HashSet<PrefixId> _networkPrefixes = [];
     private VmNetworkAttachment? _network;
     private EngineNetworkPort? _networkPort;
+    private EngineConnectionNetwork? _connectionNetwork;
 
     /// <summary>The VM's address on the private network while it runs and is plugged in, otherwise <see langword="null"/>.</summary>
     public Ipv4Address? NetworkAddress
@@ -65,6 +66,19 @@ public sealed partial class VmInstance
     /// </summary>
     private async Task ConnectNetworkAsync(IEngine engine, CancellationToken cancellationToken)
     {
+        if (_manager.Network is { } connectionHub && engine is IConnectionNetworkEngine connections)
+        {
+            // unkernel (ADR 0004 of Os-x86): no card, no agent operation; the guest's connections
+            // go through the relay with the VM's identity.
+            var plugged = new EngineConnectionNetwork(connections, connectionHub.For(OwnerId).AttachConnections(Id, Record.Name), exception => _manager.ReportBackgroundError(this, exception));
+            lock (_lock)
+            {
+                _connectionNetwork = plugged;
+            }
+
+            return;
+        }
+
         AgentClient? agent;
         lock (_lock)
         {
@@ -151,13 +165,21 @@ public sealed partial class VmInstance
     {
         VmNetworkAttachment? network;
         EngineNetworkPort? port;
+        EngineConnectionNetwork? connections;
         lock (_lock)
         {
             network = _network;
             port = _networkPort;
+            connections = _connectionNetwork;
             _network = null;
             _networkPort = null;
+            _connectionNetwork = null;
             _networkPrefixes.Clear();
+        }
+
+        if (connections is not null)
+        {
+            await connections.DisposeAsync().ConfigureAwait(false);
         }
 
         if (network is not null)
@@ -265,5 +287,50 @@ internal sealed class EngineNetworkPort : INetworkPort, IAsyncDisposable
         await _stop.CancelAsync().ConfigureAwait(false);
         await _pump.ConfigureAwait(false);
         _stop.Dispose();
+    }
+}
+
+/// <summary>
+/// An unkernel engine on its user's network (ADR 0004 of Os-x86): the worker's <c>net-*</c> messages
+/// go to a <see cref="RelayNetworkBridge"/> over the VM's <see cref="RelayNetworkBackend"/>, and its
+/// answers back to the worker. Disposing it ends the VM's flows (<c>vm-stopped</c>).
+/// </summary>
+internal sealed class EngineConnectionNetwork : IAsyncDisposable
+{
+    private readonly IConnectionNetworkEngine _engine;
+    private readonly RelayNetworkBackend _backend;
+    private readonly RelayNetworkBridge _bridge;
+
+    public EngineConnectionNetwork(IConnectionNetworkEngine engine, RelayNetworkBackend backend, Action<Exception> reportError)
+    {
+        _engine = engine;
+        _backend = backend;
+        _bridge = new RelayNetworkBridge(backend, PostAsync);
+        _bridge.BackgroundError += (_, exception) => reportError(exception);
+        _engine.NetworkMessageReceived += OnMessage;
+    }
+
+    /// <summary>The VM's way out.</summary>
+    public RelayNetworkBackend Backend => _backend;
+
+    private void OnMessage(object? sender, NetworkMessageEventArgs e) => _bridge.Receive(e.Json);
+
+    private async ValueTask PostAsync(string json, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _engine.PostNetworkMessageAsync(json, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is EngineStateException or ObjectDisposedException)
+        {
+            // The guest is stopping: its answers are dropped, like a cable pulled out.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _engine.NetworkMessageReceived -= OnMessage;
+        await _bridge.DisposeAsync().ConfigureAwait(false);
+        await _backend.DisposeAsync().ConfigureAwait(false);
     }
 }
