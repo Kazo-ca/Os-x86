@@ -6,6 +6,7 @@
 
 - Plan Android validé (série `android/base`, app Kazo Droid ; la Feature passera sous « MIT AND GPL-2.0-only » avec le noyau d'unkernel) : [`plan-android.md`](plan-android.md) et premières ADR d'Os-x86, 0001 à 0004 (moteur unkernel, session d'écran générique, images apportées par l'usager, réseau des invités unkernel). Aucun code.
 - Réseau des invités unkernel (chantier 4 du plan Android, ADR 0004) : `RelayNetworkBackend` (DNS par adresses factices `198.18.0.0/15` et décision par le nom, adresses réservées refusées, UDP refusé et journalisé, limite par usager partagée avec v86, inactivité, journal), `RelayNetworkBridge` et `IConnectionNetworkEngine` (messages `net-*` du worker), backend `unkernel-net.js` pour la `NetStack` d'unkernel, `UserNetwork.AttachConnections`, branchement dans `VmInstance` ; tests `unit` C# et Node. Le test de bout en bout attend le moteur unkernel (chantier 2). Voir [`reseau-unkernel.md`](reseau-unkernel.md).
+- Alpine ayant remplacé le noyau épinglé, l'image `linux-base` prend `linux-virt` 6.18.67-r0 (avant : 6.18.66-r0) : `apk fetch` ne trouvait plus 6.18.66-r0 et la construction de linux-base échouait.
 - Squelette du dépôt sur le modèle `kazoos-solution` de Kazo OS : sous-module Kazo OS épinglé sur `v3.2.1`, projets `OsX86.Interface`, `OsX86`, `OsX86.Feature`, hôte `OsX86.Os`, tests, CI.
 - Commande `x86` (`--version`, `vm list`) et contrat `Ix86` (version, liste des VM).
 - Identifiant de l'app : `ca.kazo.x86` (décision 222 A, remplace `org.kazoos.x86` de 172 A) ; `org.kazoos.` reste aux apps intégrées du dépôt Kazo OS.
