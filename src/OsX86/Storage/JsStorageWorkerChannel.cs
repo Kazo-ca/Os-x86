@@ -80,6 +80,20 @@ public sealed class JsStorageWorkerChannel : IStorageWorkerChannel
         return host.InvokeVoidAsync("post", cancellationToken, json);
     }
 
+    /// <inheritdoc />
+    /// <remarks>The file is a reference to a JavaScript <c>File</c> or <c>Blob</c>; the host module checks it and posts it to the worker with the command.</remarks>
+    public ValueTask PostWithFileAsync(string json, object file, CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (file is not IJSObjectReference reference)
+        {
+            throw new ArgumentException($"The file must be a reference to a browser File (IJSObjectReference), not {file?.GetType().Name ?? "null"}.", nameof(file));
+        }
+
+        IJSObjectReference host = _host ?? throw new InvalidOperationException("The worker is not started.");
+        return host.InvokeVoidAsync("postWithFile", cancellationToken, json, reference);
+    }
+
     /// <summary>Called by the host module for every message the worker posts.</summary>
     [JSInvokable]
     public Task OnWorkerMessage(string json) => _onMessage is null ? Task.CompletedTask : _onMessage(json).AsTask();

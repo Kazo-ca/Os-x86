@@ -69,6 +69,39 @@ public static partial class StorageLayout
     /// <summary>The OPFS path of the payload of one version of one image.</summary>
     public static string PayloadPath(string image, string version) => $"{ImageDirectory(image, version)}/{PayloadFileName}";
 
+    /// <summary>The name of the directory of a user's personal images, under <see cref="UsersDirectory"/>.</summary>
+    public const string UserImagesDirectoryName = "images";
+
+    /// <summary>The extension of an image pack a user brings (ADR 0003): a zip without compression.</summary>
+    public const string PackExtension = ".x86pack";
+
+    /// <summary>
+    /// The repository of the personal images of a user (ADR 0003 §3, decision 128):
+    /// <c>osx86/users/&lt;user&gt;/images</c>, next to the user's registry, so the image stays in the
+    /// user's rights; the same layout as <see cref="ImagesDirectory"/> below it.
+    /// </summary>
+    /// <exception cref="ArgumentException">The user is <see cref="Guid.Empty"/>.</exception>
+    public static string UserImagesDirectory(Guid user)
+    {
+        if (user == Guid.Empty)
+        {
+            throw new ArgumentException("A user has a stable identifier (decision 190 A); the empty GUID is none.", nameof(user));
+        }
+
+        return $"{UsersDirectory}/{user:N}/{UserImagesDirectoryName}";
+    }
+
+    /// <summary>The OPFS directory of one version of one image, shared (<paramref name="owner"/> null) or personal.</summary>
+    /// <exception cref="ArgumentException">The identifier, the version or the owner is not valid.</exception>
+    public static string ImageDirectory(string image, string version, Guid? owner)
+    {
+        string shared = ImageDirectory(image, version);
+        return owner is Guid user ? $"{UserImagesDirectory(user)}{shared[ImagesDirectory.Length..]}" : shared;
+    }
+
+    /// <summary>The OPFS path of the payload of one version of one image, shared (<paramref name="owner"/> null) or personal.</summary>
+    public static string PayloadPath(string image, string version, Guid? owner) => $"{ImageDirectory(image, version, owner)}/{PayloadFileName}";
+
     /// <summary>The write layers of the disks (work item 6a): one directory per layer set (a VM, later), one layer file per disk.</summary>
     public const string LayersDirectory = Root + "/layers";
 
@@ -100,6 +133,16 @@ public static partial class StorageLayout
 
         return $"{LayerDirectory(set)}/{disk}{LayerExtension}";
     }
+
+    /// <summary>
+    /// The disk name of the data disk of a VM (Kazo Droid work item 3): <c>data.layer</c> in the VM's
+    /// layer set, so that deleting the VM's layers deletes it and listing them counts it. Its
+    /// metadata says <see cref="StoredObjectKind.Disk"/>: it is a whole disk, not a layer over an image.
+    /// </summary>
+    public const string DataDiskName = "data";
+
+    /// <summary>The OPFS path of the data disk of a layer set (a VM).</summary>
+    public static string DataDiskPath(string set) => LayerPath(set, DataDiskName);
 
     /// <summary>
     /// The state of each user (work item 8, decision 287 A): one directory per stable user identifier

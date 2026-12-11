@@ -1,5 +1,6 @@
 using Kazo.Os.AppSdk.Features;
 using OsX86.Interface;
+using OsX86.Storage;
 using OsX86.Vm;
 
 namespace OsX86.Feature;
@@ -16,23 +17,25 @@ public sealed class X86FeatureService : Ix86
 {
     private readonly IFeatureServiceContext _context;
     private readonly Func<VmManager> _manager;
+    private readonly Func<ImageStore?> _images;
     private readonly Lock _lock = new();
     private readonly List<Subscription> _subscriptions = [];
 
     /// <summary>Creates the service; called by Kazo on the first request of the page.</summary>
     /// <param name="context">What Kazo gives a feature's service: the caller of each operation.</param>
     public X86FeatureService(IFeatureServiceContext context)
-        : this(context, static () => X86Runtime.Services.Manager)
+        : this(context, static () => X86Runtime.Services.Manager, static () => X86Runtime.Services.Images)
     {
     }
 
-    /// <summary>Creates the service on a given manager (tests).</summary>
-    internal X86FeatureService(IFeatureServiceContext context, Func<VmManager> manager)
+    /// <summary>Creates the service on a given manager and image repository (tests).</summary>
+    internal X86FeatureService(IFeatureServiceContext context, Func<VmManager> manager, Func<ImageStore?>? images = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(manager);
         _context = context;
         _manager = manager;
+        _images = images ?? (static () => null);
     }
 
     /// <inheritdoc />
@@ -116,6 +119,23 @@ public sealed class X86FeatureService : Ix86
         For(X86Permissions.ProgramsLaunch).RunProgramAsync(options, cancellationToken);
 
     /// <inheritdoc />
+    /// <remarks>
+    /// A personal image needs <see cref="X86Permissions.VmUse"/>, like the VMs that will boot it
+    /// (decision 128: free import for the user). A shared image needs an authenticated administrator
+    /// (124.4), which a service of a feature cannot ask for (ADR 0247 of Kazo): it is refused here.
+    /// </remarks>
+    public ValueTask<ImageSummary> ImportImageAsync(object file, ImageScope scope, IProgress<ImportProgress>? progress, CancellationToken cancellationToken)
+    {
+        X86Service user = For(X86Permissions.VmUse);
+        if (scope != ImageScope.Personal)
+        {
+            throw new X86Exception(X86ErrorCodes.AdministratorRequired, "Importing a shared image needs an authenticated administrator (decision 124.4); an app imports personal images only.");
+        }
+
+        return user.ImportImageAsync(file, scope, progress, cancellationToken);
+    }
+
+    /// <inheritdoc />
     /// <remarks>ADR 0002 §4: the same right as starting the VM.</remarks>
     public ValueTask<IVmScreen> OpenScreenAsync(Guid vmId, ScreenOptions options, CancellationToken cancellationToken) =>
         For(X86Permissions.VmUse).OpenScreenAsync(vmId, options, cancellationToken);
@@ -135,7 +155,7 @@ public sealed class X86FeatureService : Ix86
             throw new X86Exception(X86ErrorCodes.InvalidUser, $"The user of {caller.AppId} is not a Kazo user identifier.");
         }
 
-        return new X86Service(_manager(), userId);
+        return new X86Service(_manager(), userId) { Images = _images() };
     }
 
     private sealed record Subscription(EventHandler<VmStateChangedEventArgs> Handler, X86Service User, EventHandler<VmStateChangedEventArgs> Relay);

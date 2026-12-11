@@ -54,6 +54,12 @@ public sealed class ImageManifest
     /// <summary>The largest manifest text accepted, in bytes.</summary>
     public const int MaxManifestBytes = 1024 * 1024;
 
+    /// <summary>The key of <see cref="Engine"/> for an image v86 boots.</summary>
+    public const string V86EngineName = "v86";
+
+    /// <summary>The key of <see cref="Engine"/> for an image unkernel boots (ADR 0001, ADR 0003: the Android pack).</summary>
+    public const string UnkernelEngineName = "unkernel";
+
     private ImageManifest(string json, string sha256, int format, string image, string version, IReadOnlyDictionary<string, string> engine, long size, int chunkSize, IReadOnlyList<string> chunkHashes, IReadOnlyDictionary<string, ImageFileEntry> files, ImageBootSection? boot)
     {
         Boot = boot;
@@ -84,7 +90,7 @@ public sealed class ImageManifest
     /// <summary>The image version (<see cref="StorageLayout.IsValidVersion"/>).</summary>
     public string Version { get; }
 
-    /// <summary>The engine versions the image was built for (<c>v86</c> at least).</summary>
+    /// <summary>The engine versions the image was built for: <c>v86</c> or <c>unkernel</c>, plus any tool versions.</summary>
     public IReadOnlyDictionary<string, string> Engine { get; }
 
     /// <summary>The payload size, in bytes.</summary>
@@ -105,8 +111,14 @@ public sealed class ImageManifest
     /// <summary>How many chunks the payload has.</summary>
     public int ChunkCount => ChunkHashes.Count;
 
+    /// <summary>The engine that boots the image (ADR 0001): <see cref="V86EngineName"/> or <see cref="UnkernelEngineName"/>, the one of <see cref="Engine"/> this version knows.</summary>
+    public string EngineName => Engine.ContainsKey(V86EngineName) ? V86EngineName : UnkernelEngineName;
+
     /// <summary>The v86 version the image was built for.</summary>
-    public string V86Version => Engine["v86"];
+    /// <exception cref="InvalidOperationException">The image is for another engine (<see cref="EngineName"/>).</exception>
+    public string V86Version => Engine.TryGetValue(V86EngineName, out string? version)
+        ? version
+        : throw new InvalidOperationException($"The image {Image} {Version} is for the engine {EngineName}, not v86.");
 
     /// <summary>The name of the chunk file <paramref name="index"/>: <c>chunk-00007.bin</c>.</summary>
     public static string ChunkFileName(int index)
@@ -262,9 +274,16 @@ public sealed class ImageManifest
             }
         }
 
-        if (!engine.ContainsKey("v86"))
+        // ADR 0001: the manifest names its engine; none or two of them is refused, nothing written (169).
+        int known = (engine.ContainsKey(V86EngineName) ? 1 : 0) + (engine.ContainsKey(UnkernelEngineName) ? 1 : 0);
+        if (known == 0)
         {
-            throw Invalid("'engine.v86' is missing");
+            throw Invalid("'engine' names no engine this version knows ('v86' or 'unkernel')");
+        }
+
+        if (known == 2)
+        {
+            throw Invalid("'engine' names both 'v86' and 'unkernel'; an image is for one engine");
         }
 
         return new ReadOnlyDictionary<string, string>(engine);

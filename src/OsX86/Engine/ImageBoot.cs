@@ -51,6 +51,12 @@ public static partial class ImageBoot
     {
         ArgumentNullException.ThrowIfNull(manifest);
         options ??= new ImageBootOptions();
+        if (manifest.EngineName != ImageManifest.V86EngineName)
+        {
+            // ADR 0001: an unkernel image (an imported pack, ADR 0003) starts on UnkernelEngine (work item 2), never on v86.
+            throw new EngineException(EngineErrorCodes.BootUnsupported, $"The image {manifest.Image} {manifest.Version} is for the engine {manifest.EngineName}, which does not start on v86.");
+        }
+
         EnsureSameMajorVersion(manifest.V86Version, options.EngineV86Version, $"the image {manifest.Image} {manifest.Version}");
         ImageBootSection boot = manifest.Boot ?? throw new EngineException(EngineErrorCodes.BootUnsupported, $"The image {manifest.Image} {manifest.Version} has no boot section: the engine does not know how to start it.");
         if (options.LayerMode == EngineWriteLayerMode.Persistent && options.LayerSet is null)

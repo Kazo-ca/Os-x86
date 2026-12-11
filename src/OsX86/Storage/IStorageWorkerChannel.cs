@@ -13,4 +13,16 @@ public interface IStorageWorkerChannel : IAsyncDisposable
 
     /// <summary>Sends a JSON command to the worker.</summary>
     ValueTask PostAsync(string json, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sends a JSON command with a file of the browser attached (ADR 0003: <c>read-pack</c> and
+    /// <c>import</c>). The file goes to the worker as the browser's own <c>File</c>, never through .NET:
+    /// the worker reads it in slices, so a pack of several gigabytes never sits in memory.
+    /// </summary>
+    /// <param name="json">The command.</param>
+    /// <param name="file">The file, in the form the channel knows (an <c>IJSObjectReference</c> for <see cref="JsStorageWorkerChannel"/>).</param>
+    /// <param name="cancellationToken">Cancels the post.</param>
+    /// <exception cref="ArgumentException">The channel does not know this kind of file.</exception>
+    ValueTask PostWithFileAsync(string json, object file, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This storage worker channel cannot carry a file.");
 }

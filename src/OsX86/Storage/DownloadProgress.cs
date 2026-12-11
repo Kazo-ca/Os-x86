@@ -130,11 +130,14 @@ public sealed record StoredImage(string Image, string Version, long Size, long B
     /// <summary>Whether this version of Os-x86 can open the image (decision 169).</summary>
     public bool IsSupported => Format == StoredObjectMetadata.CurrentFormat;
 
+    /// <summary>The user whose personal image it is (ADR 0003, decision 128), or <see langword="null"/> for a shared image.</summary>
+    public Guid? Owner { get; init; }
+
     /// <summary>The OPFS directory of the image version.</summary>
-    public string Directory => StorageLayout.ImageDirectory(Image, Version);
+    public string Directory => StorageLayout.ImageDirectory(Image, Version, Owner);
 
     /// <summary>The OPFS path of the payload, what the engine reads.</summary>
-    public string PayloadPath => StorageLayout.PayloadPath(Image, Version);
+    public string PayloadPath => StorageLayout.PayloadPath(Image, Version, Owner);
 }
 
 /// <summary>Where a logical file of an image is: the OPFS path of the payload and the range inside it.</summary>
@@ -149,6 +152,16 @@ public sealed record ImageFileLocation(string PayloadPath, long Offset, long Siz
 /// <param name="InUse">Whether a running engine holds it.</param>
 /// <param name="Metadata">Its versioned metadata (image, image version, engine), null when missing or unreadable.</param>
 public sealed record StoredLayer(string Disk, long? Bytes, bool InUse, StoredObjectMetadata? Metadata);
+
+/// <summary>The data disk of a VM (Kazo Droid work item 3).</summary>
+/// <param name="Set">The layer set of the VM.</param>
+/// <param name="Bytes">The size of the disk.</param>
+/// <param name="Created">Whether this call created it empty; false when it was there, kept with its data.</param>
+public sealed record DataDisk(string Set, long Bytes, bool Created)
+{
+    /// <summary>The OPFS path of the disk file, which the engine of the VM opens.</summary>
+    public string Path => StorageLayout.DataDiskPath(Set);
+}
 
 /// <summary>The outcome of an in-place verification of an image (every chunk re-read and hashed).</summary>
 /// <param name="ChunksTotal">How many chunks were checked.</param>

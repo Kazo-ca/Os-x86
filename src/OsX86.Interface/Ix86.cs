@@ -84,6 +84,28 @@ public interface Ix86
     ValueTask<IVmConsole> RunProgramAsync(ProgramRunOptions options, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Imports an image the user brought (ADR 0003): a <c>.x86pack</c> file (a zip without compression
+    /// holding <c>manifest.json</c> and the chunks of the image) that the user chose in the app's window.
+    /// The manifest is read and validated before anything is written (decision 169), the storage
+    /// quota is checked, then the chunks are copied one by one into the repository, each one checked
+    /// against the SHA-256 the manifest gives. A failure or a cancellation erases what was copied: the
+    /// file is local, starting again is quick. An image already imported with the same manifest is
+    /// not copied again. Os-x86 never downloads such an image itself.
+    /// </summary>
+    /// <param name="file">The file, as the browser gives it: a reference to the JavaScript <c>File</c> (or
+    /// <c>Blob</c>) of an <c>&lt;input type="file"&gt;</c>, an <c>IJSObjectReference</c>.</param>
+    /// <param name="scope">Whose image it becomes.</param>
+    /// <param name="progress">Receives the progress, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">Cancels the import; what was copied is erased.</param>
+    /// <returns>The imported image.</returns>
+    /// <exception cref="ArgumentException"><paramref name="file"/> is not a reference to a browser file.</exception>
+    /// <exception cref="X86Exception"><see cref="X86ErrorCodes.ImageInvalid"/> (not a pack, a manifest refused),
+    /// <see cref="X86ErrorCodes.ImageIntegrity"/> (a chunk does not match its SHA-256: the file is altered),
+    /// <see cref="X86ErrorCodes.StorageFull"/>, <see cref="X86ErrorCodes.UnsupportedFormat"/>,
+    /// or <see cref="X86ErrorCodes.StorageFailed"/>.</exception>
+    ValueTask<ImageSummary> ImportImageAsync(object file, ImageScope scope, IProgress<ImportProgress>? progress, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Opens the screen of a VM for the caller's window (ADR 0002), starting the VM when needed: the
     /// app attaches its canvas, sends the pointer and the keys, and sets the sound. Os-x86 opens no
     /// window itself (decision 106). One screen per VM at a time; the screen is an application of the

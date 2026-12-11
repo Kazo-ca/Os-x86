@@ -412,6 +412,7 @@ What the Terminal and BoxedWine will need to call, nothing more (`PublicAPI.Unsh
 | `OpenConsoleAsync`, `IVmConsole`, `VmConsoleOptions` | the Terminal opens a console (213 A): bytes, Ctrl+C (216 A), size, exit code |
 | `X86Exception`, `X86ErrorCodes` | errors with a stable code rather than internal exceptions |
 | `VmMemoryBudgetExceededException` | the refusal of 165 A carries what the choice window needs |
+| `ImportImageAsync`, `ImageScope`, `ImportProgress`, `ImageSummary` (Kazo Droid, work item 3) | the Kazo Droid app imports the Android package the user chose ([`storage.md`](storage.md#images-brought-by-the-user-kazo-droid-work-item-3-adr-0003), ADR 0003) |
 
 Not yet: creating and removing VMs, profiles, program launches, prefixes; they come with their
 clients (BoxedWine, work items 10 and 13). The service is bound to a user

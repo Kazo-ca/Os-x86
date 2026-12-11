@@ -125,6 +125,16 @@ are: the downloader of work item 3 needs no zstd.
 - `check` recomputes everything: size and SHA-256 of every chunk, the table of every entry,
   decompression and SHA-256 of the content, `manifest.sha256`.
 
+### `.x86pack` package (ADR 0003)
+
+For an image the user brings (the Android package of Kazo Droid), the directory of a pack becomes
+one file: `python -I images/tools/make-x86pack.py <directory> <output.x86pack>`. The tool reads
+`manifest.json` (format 1, one engine: `v86` or `unkernel`), checks the length and the SHA-256 of
+every chunk, then writes a stored zip (no compression, zip64 when needed): `manifest.json` first,
+the chunks in order, then the other files of the directory (licences, sources), through a
+temporary `.part` file renamed at the end. The import in the browser is described in
+[`storage.md`](storage.md#images-brought-by-the-user-kazo-droid-work-item-3-adr-0003).
+
 ## The recipes
 
 ### linux-base (201 A)

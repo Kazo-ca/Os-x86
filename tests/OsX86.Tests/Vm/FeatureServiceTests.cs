@@ -122,6 +122,79 @@ public sealed class FeatureServiceTests
     }
 
     [Fact]
+    public async Task An_app_with_vm_use_imports_a_personal_image_for_its_user()
+    {
+        await using var rig = new VmTestRig();
+        var worker = new OsX86.Tests.Storage.SimulatedStorageWorkerChannel { PackManifest = OsX86.Tests.Storage.TestManifests.Valid(), Quota = 1L << 40 };
+        await using var store = new OsX86.Storage.ImageStore(worker);
+        var service = new X86FeatureService(new TestServiceContext { Caller = Caller(User, X86Permissions.VmUse) }, () => rig.Manager, () => store);
+        var reports = new List<ImportProgress>();
+
+        ImageSummary image = await service.ImportImageAsync(new object(), ImageScope.Personal, new SyncProgress<ImportProgress>(reports.Add), None);
+
+        Assert.Equal(new ImageSummary("alpine-test", "1.0.0", "v86", OsX86.Tests.Storage.TestManifests.Size, ImageScope.Personal), image);
+        Assert.Equal(User.ToString("N"), worker.LastImport!.Value.GetProperty("user").GetString());
+        Assert.Equal(ImportPhase.ReadingManifest, reports[0].Phase);
+        Assert.Contains(reports, report => report.Phase == ImportPhase.Copying);
+        Assert.Equal(ImportPhase.Completed, reports[^1].Phase);
+    }
+
+    [Fact]
+    public async Task Importing_needs_vm_use_and_a_shared_image_needs_an_administrator()
+    {
+        await using var rig = new VmTestRig();
+        var worker = new OsX86.Tests.Storage.SimulatedStorageWorkerChannel { PackManifest = OsX86.Tests.Storage.TestManifests.Valid(), Quota = 1L << 40 };
+        await using var store = new OsX86.Storage.ImageStore(worker);
+        var without = new X86FeatureService(new TestServiceContext { Caller = Caller(User, X86Permissions.ProgramsLaunch) }, () => rig.Manager, () => store);
+        var with = new X86FeatureService(new TestServiceContext { Caller = Caller(User, X86Permissions.VmUse) }, () => rig.Manager, () => store);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(async () => await without.ImportImageAsync(new object(), ImageScope.Personal, null, None));
+        Assert.Equal(X86ErrorCodes.AdministratorRequired, (await Assert.ThrowsAsync<X86Exception>(async () => await with.ImportImageAsync(new object(), ImageScope.Shared, null, None))).Code);
+        Assert.Empty(worker.Posted);
+    }
+
+    [Theory]
+    [InlineData("pack-invalid", X86ErrorCodes.ImageInvalid)]
+    [InlineData("chunk-integrity", X86ErrorCodes.ImageIntegrity)]
+    [InlineData("quota-exceeded", X86ErrorCodes.StorageFull)]
+    [InlineData("io", X86ErrorCodes.StorageFailed)]
+    public async Task A_refused_import_answers_an_x86_error_code(string storageCode, string expected)
+    {
+        await using var rig = new VmTestRig();
+        var worker = new OsX86.Tests.Storage.SimulatedStorageWorkerChannel { PackManifest = OsX86.Tests.Storage.TestManifests.Valid(), Quota = 1L << 40 };
+        if (storageCode == "pack-invalid")
+        {
+            worker.PackManifest = null;
+        }
+        else
+        {
+            worker.ImportError = (storageCode, "refused");
+        }
+
+        await using var store = new OsX86.Storage.ImageStore(worker);
+        var service = new X86FeatureService(new TestServiceContext { Caller = Caller(User, X86Permissions.VmUse) }, () => rig.Manager, () => store);
+
+        X86Exception refused = await Assert.ThrowsAsync<X86Exception>(async () => await service.ImportImageAsync(new object(), ImageScope.Personal, null, None));
+
+        Assert.Equal(expected, refused.Code);
+    }
+
+    [Fact]
+    public async Task Without_an_image_repository_an_import_fails_cleanly()
+    {
+        await using var rig = new VmTestRig();
+        var service = new X86FeatureService(new TestServiceContext { Caller = Caller(User, X86Permissions.VmUse) }, () => rig.Manager);
+
+        Assert.Equal(X86ErrorCodes.StorageFailed, (await Assert.ThrowsAsync<X86Exception>(async () => await service.ImportImageAsync(new object(), ImageScope.Personal, null, None))).Code);
+    }
+
+    /// <summary>An <see cref="IProgress{T}"/> that reports on the caller's thread (Progress&lt;T&gt; posts later).</summary>
+    private sealed class SyncProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
+    }
+
+    [Fact]
     public async Task The_feature_service_asks_for_vm_use_to_open_a_screen()
     {
         await using var rig = new VmTestRig();
