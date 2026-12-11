@@ -30,7 +30,8 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 - Code de l'ADR 0251, route du shell vers les apps à capacité d'exécution ([série 34](serie-34-envoyee.md), 312 à 316 et 318 A, 317 B), avec l'ADR d'ajustement 0289 : fusionné dans `feature/base` (PR #646) le 2026-12-01. La route n'a été essayée ni dans un navigateur, ni dans un vrai worker, ni avec BoxedWine.
 - Code de l'ADR 0252, le Terminal affiche un programme invité ([série 35](serie-35-envoyee.md), 330 à 336, 338 et 339 A, 337 sans bouton « Arrêter »), avec l'ADR d'ajustement 0290 : fusionné dans `feature/base` (PR #647) le 2026-12-02. Mode flux, `KazoVtConsole`, `KazoConsole.Terminal`, `X86ProgramHost`, onglets par VM ; `Os-x86.Interface` pris d'un flux local (`wasm2/KazoOs/local-feed/`, commit Os-x86 `e4b774d`). Pas encore essayé avec Os-x86 ni BoxedWine.
 - Code de l'ADR 0253, expéditeur marqué ([série 37](serie-37-envoyee.md), 340 à 345 A), avec l'ADR d'ajustement 0291 : fusionné dans `feature/base` (PR #648, commit `ab2bf0bc`) le 2026-12-07. `IAppExecutionContext.Sender`, `AppIntentDelivery.Sender`, ligne syslog `apps: launched`, propriété `sender-kind` du journal de l'usager.
-- Code de l'ADR 0255, relais des identités et décisions d'une Feature ([série 38](serie-38-envoyee.md), 350 à 359 A), avec l'ADR d'ajustement 0292 : fusionné dans `feature/base` (PR #649, commit `206714af`) le 2026-12-08. `FlowIdentity`, codes de fermeture `4004` et `4003`, `POST /api/proxy/grants`, domaine `proxy-identities`, `KazoRelayIdentities.DecideAsync` et `RevokeAsync`, `KazoRelayAudit.ReadAsync`. Tests unitaires et E2E : aucun échec nouveau par rapport à `feature/base`. Prochain ADR libre : 0293.
+- Code de l'ADR 0255, relais des identités et décisions d'une Feature ([série 38](serie-38-envoyee.md), 350 à 359 A), avec l'ADR d'ajustement 0292 : fusionné dans `feature/base` (PR #649, commit `206714af`) le 2026-12-08. `FlowIdentity`, codes de fermeture `4004` et `4003`, `POST /api/proxy/grants`, domaine `proxy-identities`, `KazoRelayIdentities.DecideAsync` et `RevokeAsync`, `KazoRelayAudit.ReadAsync`. Tests unitaires et E2E : aucun échec nouveau par rapport à `feature/base`.
+- **Kazo 3.7.0** publiée le 2026-12-10 ([série 39](serie-39-envoyee.md)) : chantier 29 (PR #650 dans `feature/base`, commit `db2162df`), puis PR #652 `feature/base` → `main` fusionnée par toi (commit `fac45197`, tag `v3.7.0`). Release GitHub, 46 paquets `Kazo.Os.*` sur nuget.org, image `ghcr.io/kazo-ca/kazoos-server:3.7.0`. Elle contient le code des ADR 0249 et 0251 à 0255. Tests : aucun échec propre à la branche ; échecs communs avec `main` suivis dans l'issue Kazo #651 ; `TrimmedPublish` reste à passer sous Linux. La PR Kazo #660 (ADR 0293, icônes des types de fichier) est entrée dans `main` juste après : prochain ADR libre 0294.
 - Tout ce code est dans `main` de Kazo et publié en `v3.4.0-preview.2` à `.4`.
 
 **BoxedWine (dépôt Kazo-ca/Os-App-BoxedWine, série `j0/base`)**
@@ -63,19 +64,19 @@ Résumé simple, tenu à jour à chaque fusion. Le détail est dans [jalon-0-exe
 
 - **Kazo 3.6.1** : publiée le 2026-12-01 ; Os-x86 et BoxedWine l'épinglent (voir « Fait »).
   - L'issue Kazo #642 reste ouverte : la PR ne la ferme pas d'elle-même.
-- **Kazo 3.7.0**, `feature/base` dans `main` ([série 39](serie-39-envoyee.md), 360 à 366) : chantier 29 lancé le 2026-12-08 (synchro de `main`, version 3.7.0, PR vers `feature/base` fusionnée de notre côté, puis PR vers `main` que tu fusionnes ; la release part d'elle-même ; ensuite PR `main` → `beta` en 3.8.0-preview.1).
+- **Kazo `beta` en 3.8.0-preview.1** (364 B) : PR Kazo-ca/Os#675 (`main` → `beta`), CI en cours, à fusionner par toi ; elle publie une préversion sur nuget.org.
 
 ## Reste à faire
 
 **Os-x86, étape a (Linux)**
-- Chantier 7, pages d'administration et rôle (attend une version publiée de Kazo avec les ADR 0249 et 0254, et le correctif 283 B).
+- Chantier 7, pages d'administration et rôle (débloqué : Kazo 3.7.0).
 
 **Os-x86, étape b (Windows et DOS console)**
-- Chantier 10, suite : `./hello.exe` tapé dans le shell de Kazo (attend une version publiée de Kazo avec les ADR 0251 et 0252).
-- Chantier 11, suite : programme DOS tapé dans le shell de Kazo (attend une version publiée de Kazo avec les ADR 0251 et 0252).
-- Chantier 12, suite : relais réel de Kazo et fenêtre de permission (attend le code Kazo des ADR 0255 et 0246 dans une version publiée).
+- Chantier 10, suite : `./hello.exe` tapé dans le shell de Kazo (débloqué : Kazo 3.7.0).
+- Chantier 11, suite : programme DOS tapé dans le shell de Kazo (débloqué : Kazo 3.7.0).
+- Chantier 12, suite : relais réel de Kazo et fenêtre de permission (débloqué : Kazo 3.7.0).
 
-**Kazo** : le code des ADR 0249 et 0251 à 0255, un chantier par ADR, dans l'ordre 0249 (fait, dans `feature/base`, avec son correctif 283 B), 0254 (fait, dans `feature/base`), 0251 (fait, dans `feature/base`), 0252 (fait, dans `feature/base`), 0253 (fait, dans `feature/base`), 0255 (fait, dans `feature/base`). Reste : la version 3.7.0 (en cours) pour y épingler Os-x86.
+**Kazo** : le code des ADR 0249 et 0251 à 0255, un chantier par ADR, dans l'ordre 0249 (fait, dans `feature/base`, avec son correctif 283 B), 0254 (fait, dans `feature/base`), 0251 (fait, dans `feature/base`), 0252 (fait, dans `feature/base`), 0253 (fait, dans `feature/base`), 0255 (fait, dans `feature/base`) : tout est publié dans Kazo 3.7.0.
 
 **À régler par toi**
 - Activer GitHub Pages sur Os-x86 (source « GitHub Actions ») et la variable `OSX86_PUBLISH_PAGES=true`.
