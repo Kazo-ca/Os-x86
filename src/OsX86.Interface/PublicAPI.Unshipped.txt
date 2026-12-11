@@ -226,3 +226,160 @@ static OsX86.Interface.ImageSummary.operator ==(OsX86.Interface.ImageSummary? le
 static OsX86.Interface.ImportProgress.operator !=(OsX86.Interface.ImportProgress? left, OsX86.Interface.ImportProgress? right) -> bool
 static OsX86.Interface.ImportProgress.operator ==(OsX86.Interface.ImportProgress? left, OsX86.Interface.ImportProgress? right) -> bool
 const OsX86.Interface.X86ErrorCodes.AdministratorRequired = "admin-required" -> string!
+OsX86.Interface.IVmScreen
+OsX86.Interface.IVmScreen.AttachAsync(object! canvas, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+OsX86.Interface.IVmScreen.Capabilities.get -> OsX86.Interface.ScreenCapabilities
+OsX86.Interface.IVmScreen.Closed.get -> System.Threading.Tasks.Task!
+OsX86.Interface.IVmScreen.DetachAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+OsX86.Interface.IVmScreen.InputReady -> System.EventHandler?
+OsX86.Interface.IVmScreen.IsInputReady.get -> bool
+OsX86.Interface.IVmScreen.Mode.get -> OsX86.Interface.ScreenMode!
+OsX86.Interface.IVmScreen.ModeChanged -> System.EventHandler<OsX86.Interface.ScreenModeChangedEventArgs!>?
+OsX86.Interface.IVmScreen.ResizeAsync(int width, int height, int density, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+OsX86.Interface.IVmScreen.SendKeyAsync(OsX86.Interface.KeyInput! input, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+OsX86.Interface.IVmScreen.SendPointerAsync(OsX86.Interface.PointerInput! input, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+OsX86.Interface.IVmScreen.SetSoundAsync(OsX86.Interface.ScreenSound! sound, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+OsX86.Interface.IVmScreen.Sound.get -> OsX86.Interface.ScreenSound!
+OsX86.Interface.IVmScreen.VmId.get -> System.Guid
+OsX86.Interface.Ix86.OpenScreenAsync(System.Guid vmId, OsX86.Interface.ScreenOptions! options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<OsX86.Interface.IVmScreen!>
+OsX86.Interface.KeyInput
+OsX86.Interface.KeyInput.<Clone>$() -> OsX86.Interface.KeyInput!
+OsX86.Interface.KeyInput.Code.get -> string!
+OsX86.Interface.KeyInput.Code.init -> void
+OsX86.Interface.KeyInput.Deconstruct(out string! Code, out bool Pressed) -> void
+OsX86.Interface.KeyInput.Equals(OsX86.Interface.KeyInput? other) -> bool
+OsX86.Interface.KeyInput.KeyInput(string! Code, bool Pressed) -> void
+OsX86.Interface.KeyInput.Pressed.get -> bool
+OsX86.Interface.KeyInput.Pressed.init -> void
+OsX86.Interface.KeyInput.Validate() -> void
+OsX86.Interface.PointerAction
+OsX86.Interface.PointerAction.Cancel = 3 -> OsX86.Interface.PointerAction
+OsX86.Interface.PointerAction.Down = 0 -> OsX86.Interface.PointerAction
+OsX86.Interface.PointerAction.Move = 1 -> OsX86.Interface.PointerAction
+OsX86.Interface.PointerAction.Up = 2 -> OsX86.Interface.PointerAction
+OsX86.Interface.PointerAction.Wheel = 4 -> OsX86.Interface.PointerAction
+OsX86.Interface.PointerButtons
+OsX86.Interface.PointerButtons.Middle = 4 -> OsX86.Interface.PointerButtons
+OsX86.Interface.PointerButtons.None = 0 -> OsX86.Interface.PointerButtons
+OsX86.Interface.PointerButtons.Primary = 1 -> OsX86.Interface.PointerButtons
+OsX86.Interface.PointerButtons.Secondary = 2 -> OsX86.Interface.PointerButtons
+OsX86.Interface.PointerInput
+OsX86.Interface.PointerInput.<Clone>$() -> OsX86.Interface.PointerInput!
+OsX86.Interface.PointerInput.Action.get -> OsX86.Interface.PointerAction
+OsX86.Interface.PointerInput.Action.init -> void
+OsX86.Interface.PointerInput.Buttons.get -> OsX86.Interface.PointerButtons
+OsX86.Interface.PointerInput.Buttons.init -> void
+OsX86.Interface.PointerInput.Equals(OsX86.Interface.PointerInput? other) -> bool
+OsX86.Interface.PointerInput.Kind.get -> OsX86.Interface.PointerKind
+OsX86.Interface.PointerInput.Kind.init -> void
+OsX86.Interface.PointerInput.PointerId.get -> int
+OsX86.Interface.PointerInput.PointerId.init -> void
+OsX86.Interface.PointerInput.PointerInput() -> void
+OsX86.Interface.PointerInput.Validate() -> void
+OsX86.Interface.PointerInput.WheelX.get -> double
+OsX86.Interface.PointerInput.WheelX.init -> void
+OsX86.Interface.PointerInput.WheelY.get -> double
+OsX86.Interface.PointerInput.WheelY.init -> void
+OsX86.Interface.PointerInput.X.get -> double
+OsX86.Interface.PointerInput.X.init -> void
+OsX86.Interface.PointerInput.Y.get -> double
+OsX86.Interface.PointerInput.Y.init -> void
+OsX86.Interface.PointerKind
+OsX86.Interface.PointerKind.Mouse = 0 -> OsX86.Interface.PointerKind
+OsX86.Interface.PointerKind.Pen = 2 -> OsX86.Interface.PointerKind
+OsX86.Interface.PointerKind.Touch = 1 -> OsX86.Interface.PointerKind
+OsX86.Interface.ScreenCapabilities
+OsX86.Interface.ScreenCapabilities.Display2D = 1 -> OsX86.Interface.ScreenCapabilities
+OsX86.Interface.ScreenCapabilities.Gpu = 2 -> OsX86.Interface.ScreenCapabilities
+OsX86.Interface.ScreenCapabilities.None = 0 -> OsX86.Interface.ScreenCapabilities
+OsX86.Interface.ScreenCapabilities.RelativeMouse = 16 -> OsX86.Interface.ScreenCapabilities
+OsX86.Interface.ScreenCapabilities.Resize = 32 -> OsX86.Interface.ScreenCapabilities
+OsX86.Interface.ScreenCapabilities.Sound = 4 -> OsX86.Interface.ScreenCapabilities
+OsX86.Interface.ScreenCapabilities.Touch = 8 -> OsX86.Interface.ScreenCapabilities
+OsX86.Interface.ScreenMode
+OsX86.Interface.ScreenMode.<Clone>$() -> OsX86.Interface.ScreenMode!
+OsX86.Interface.ScreenMode.Columns.get -> int
+OsX86.Interface.ScreenMode.Columns.init -> void
+OsX86.Interface.ScreenMode.Deconstruct(out int Width, out int Height, out bool IsText, out int Columns, out int Rows, out int Density) -> void
+OsX86.Interface.ScreenMode.Density.get -> int
+OsX86.Interface.ScreenMode.Density.init -> void
+OsX86.Interface.ScreenMode.Equals(OsX86.Interface.ScreenMode? other) -> bool
+OsX86.Interface.ScreenMode.Height.get -> int
+OsX86.Interface.ScreenMode.Height.init -> void
+OsX86.Interface.ScreenMode.IsText.get -> bool
+OsX86.Interface.ScreenMode.IsText.init -> void
+OsX86.Interface.ScreenMode.Rows.get -> int
+OsX86.Interface.ScreenMode.Rows.init -> void
+OsX86.Interface.ScreenMode.ScreenMode(int Width, int Height, bool IsText, int Columns, int Rows, int Density) -> void
+OsX86.Interface.ScreenMode.Width.get -> int
+OsX86.Interface.ScreenMode.Width.init -> void
+OsX86.Interface.ScreenModeChangedEventArgs
+OsX86.Interface.ScreenModeChangedEventArgs.Current.get -> OsX86.Interface.ScreenMode!
+OsX86.Interface.ScreenModeChangedEventArgs.Previous.get -> OsX86.Interface.ScreenMode!
+OsX86.Interface.ScreenModeChangedEventArgs.ScreenModeChangedEventArgs(OsX86.Interface.ScreenMode! previous, OsX86.Interface.ScreenMode! current) -> void
+OsX86.Interface.ScreenOptions
+OsX86.Interface.ScreenOptions.<Clone>$() -> OsX86.Interface.ScreenOptions!
+OsX86.Interface.ScreenOptions.Density.get -> int
+OsX86.Interface.ScreenOptions.Density.init -> void
+OsX86.Interface.ScreenOptions.Equals(OsX86.Interface.ScreenOptions? other) -> bool
+OsX86.Interface.ScreenOptions.Height.get -> int
+OsX86.Interface.ScreenOptions.Height.init -> void
+OsX86.Interface.ScreenOptions.ScreenOptions() -> void
+OsX86.Interface.ScreenOptions.Validate() -> void
+OsX86.Interface.ScreenOptions.Width.get -> int
+OsX86.Interface.ScreenOptions.Width.init -> void
+OsX86.Interface.ScreenSize
+OsX86.Interface.ScreenSound
+OsX86.Interface.ScreenSound.<Clone>$() -> OsX86.Interface.ScreenSound!
+OsX86.Interface.ScreenSound.Deconstruct(out double Volume, out bool Muted) -> void
+OsX86.Interface.ScreenSound.Equals(OsX86.Interface.ScreenSound? other) -> bool
+OsX86.Interface.ScreenSound.Muted.get -> bool
+OsX86.Interface.ScreenSound.Muted.init -> void
+OsX86.Interface.ScreenSound.ScreenSound(double Volume, bool Muted) -> void
+OsX86.Interface.ScreenSound.Validate() -> void
+OsX86.Interface.ScreenSound.Volume.get -> double
+OsX86.Interface.ScreenSound.Volume.init -> void
+OsX86.Interface.SystemKeys
+const OsX86.Interface.KeyInput.MaxCodeLength = 32 -> int
+const OsX86.Interface.PointerInput.MaxWheel = 100 -> double
+const OsX86.Interface.ScreenOptions.MaxDensity = 640 -> int
+const OsX86.Interface.ScreenOptions.MaxPixels = 8192 -> int
+const OsX86.Interface.ScreenOptions.MinDensity = 60 -> int
+const OsX86.Interface.SystemKeys.Back = "KEY_BACK" -> string!
+const OsX86.Interface.SystemKeys.Home = "KEY_HOMEPAGE" -> string!
+const OsX86.Interface.SystemKeys.Menu = "KEY_MENU" -> string!
+const OsX86.Interface.SystemKeys.Power = "KEY_POWER" -> string!
+const OsX86.Interface.SystemKeys.Recents = "KEY_APPSELECT" -> string!
+const OsX86.Interface.SystemKeys.VolumeDown = "KEY_VOLUMEDOWN" -> string!
+const OsX86.Interface.SystemKeys.VolumeUp = "KEY_VOLUMEUP" -> string!
+const OsX86.Interface.X86ErrorCodes.ScreenBusy = "screen-busy" -> string!
+const OsX86.Interface.X86ErrorCodes.ScreenClosed = "screen-closed" -> string!
+override OsX86.Interface.KeyInput.Equals(object? obj) -> bool
+override OsX86.Interface.KeyInput.GetHashCode() -> int
+override OsX86.Interface.KeyInput.ToString() -> string!
+override OsX86.Interface.PointerInput.Equals(object? obj) -> bool
+override OsX86.Interface.PointerInput.GetHashCode() -> int
+override OsX86.Interface.PointerInput.ToString() -> string!
+override OsX86.Interface.ScreenMode.Equals(object? obj) -> bool
+override OsX86.Interface.ScreenMode.GetHashCode() -> int
+override OsX86.Interface.ScreenMode.ToString() -> string!
+override OsX86.Interface.ScreenOptions.Equals(object? obj) -> bool
+override OsX86.Interface.ScreenOptions.GetHashCode() -> int
+override OsX86.Interface.ScreenOptions.ToString() -> string!
+override OsX86.Interface.ScreenSound.Equals(object? obj) -> bool
+override OsX86.Interface.ScreenSound.GetHashCode() -> int
+override OsX86.Interface.ScreenSound.ToString() -> string!
+static OsX86.Interface.KeyInput.operator !=(OsX86.Interface.KeyInput? left, OsX86.Interface.KeyInput? right) -> bool
+static OsX86.Interface.KeyInput.operator ==(OsX86.Interface.KeyInput? left, OsX86.Interface.KeyInput? right) -> bool
+static OsX86.Interface.PointerInput.operator !=(OsX86.Interface.PointerInput? left, OsX86.Interface.PointerInput? right) -> bool
+static OsX86.Interface.PointerInput.operator ==(OsX86.Interface.PointerInput? left, OsX86.Interface.PointerInput? right) -> bool
+static OsX86.Interface.ScreenMode.Unknown.get -> OsX86.Interface.ScreenMode!
+static OsX86.Interface.ScreenMode.operator !=(OsX86.Interface.ScreenMode? left, OsX86.Interface.ScreenMode? right) -> bool
+static OsX86.Interface.ScreenMode.operator ==(OsX86.Interface.ScreenMode? left, OsX86.Interface.ScreenMode? right) -> bool
+static OsX86.Interface.ScreenOptions.operator !=(OsX86.Interface.ScreenOptions? left, OsX86.Interface.ScreenOptions? right) -> bool
+static OsX86.Interface.ScreenOptions.operator ==(OsX86.Interface.ScreenOptions? left, OsX86.Interface.ScreenOptions? right) -> bool
+static OsX86.Interface.ScreenSize.Validate(int width, int height, int density) -> void
+static OsX86.Interface.ScreenSound.Default.get -> OsX86.Interface.ScreenSound!
+static OsX86.Interface.ScreenSound.operator !=(OsX86.Interface.ScreenSound? left, OsX86.Interface.ScreenSound? right) -> bool
+static OsX86.Interface.ScreenSound.operator ==(OsX86.Interface.ScreenSound? left, OsX86.Interface.ScreenSound? right) -> bool
+static OsX86.Interface.SystemKeys.IsSystemKey(string? code) -> bool

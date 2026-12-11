@@ -81,6 +81,12 @@ public static class X86ErrorCodes
 
     /// <summary>The operation needs an authenticated administrator (decision 124.4: importing a shared image).</summary>
     public const string AdministratorRequired = "admin-required";
+
+    /// <summary>The VM already has a screen open (ADR 0002: one screen per VM); close it first.</summary>
+    public const string ScreenBusy = "screen-busy";
+
+    /// <summary>The screen is closed: it was disposed, or its VM stopped under it.</summary>
+    public const string ScreenClosed = "screen-closed";
 }
 
 /// <summary>An error of Os-x86 reported to a client, with a stable code.</summary>

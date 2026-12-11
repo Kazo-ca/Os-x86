@@ -101,6 +101,10 @@ public sealed class X86Service : Ix86
     public ValueTask<ImageSummary> ImportImageAsync(object file, ImageScope scope, IProgress<ImportProgress>? progress, CancellationToken cancellationToken) =>
         ImageImport.ImportAsync(Images, UserId, file, scope, progress, cancellationToken);
 
+    /// <inheritdoc />
+    public ValueTask<IVmScreen> OpenScreenAsync(Guid vmId, ScreenOptions options, CancellationToken cancellationToken) =>
+        Manager.OpenScreenAsync(UserId, vmId, options, cancellationToken);
+
     private void OnInstanceStateChanged(object? sender, VmInstanceEventArgs<VmStateChangedEventArgs> e)
     {
         if (e.Instance.OwnerId != UserId)

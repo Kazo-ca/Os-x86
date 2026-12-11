@@ -194,6 +194,20 @@ public sealed class FeatureServiceTests
         public void Report(T value) => report(value);
     }
 
+    [Fact]
+    public async Task The_feature_service_asks_for_vm_use_to_open_a_screen()
+    {
+        await using var rig = new VmTestRig();
+        VmInstance mine = await rig.CreateAsync("mine");
+        var denied = new X86FeatureService(new TestServiceContext { Caller = Caller(User, X86Permissions.ProgramsLaunch) }, () => rig.Manager);
+        var allowed = new X86FeatureService(new TestServiceContext { Caller = Caller(User, X86Permissions.VmUse) }, () => rig.Manager);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(async () => await denied.OpenScreenAsync(mine.Id, new ScreenOptions(), None));
+        Assert.Equal(VmState.Stopped, mine.State);
+        await using IVmScreen screen = await allowed.OpenScreenAsync(mine.Id, new ScreenOptions(), None);
+        Assert.Equal(mine.Id, screen.VmId);
+    }
+
     private static KazoFeatureCaller Caller(Guid user, params string[] permissions) =>
         new("com.example.client", 7, user.ToString("N")) { Permissions = new GrantedPermissions(permissions) };
 

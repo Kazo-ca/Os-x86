@@ -135,6 +135,11 @@ public sealed class X86FeatureService : Ix86
         return user.ImportImageAsync(file, scope, progress, cancellationToken);
     }
 
+    /// <inheritdoc />
+    /// <remarks>ADR 0002 §4: the same right as starting the VM.</remarks>
+    public ValueTask<IVmScreen> OpenScreenAsync(Guid vmId, ScreenOptions options, CancellationToken cancellationToken) =>
+        For(X86Permissions.VmUse).OpenScreenAsync(vmId, options, cancellationToken);
+
     /// <summary>
     /// The service of the calling app's user, once its permission is checked.
     /// </summary>
