@@ -16,6 +16,10 @@ et 11 (shell), puis 12 et 7.
   l'alerte GHSA-rqwp-67g9-2w53 (CVE-2026-136568, publiée le 2026-12-10), qui rend la CI de
   `j0/base` rouge depuis le 2026-12-11 : NU1903 sur `Microsoft.Extensions.Validation` 10.0.14, en
   erreur à cause de `-warnaserror`.
+- **Image `linux-base`** : Alpine a remplacé le paquet épinglé pendant la PR (la CI des images
+  échouait à la vérification des noms après `apk fetch`). `linux-virt` passe de 6.18.66-r0 à
+  6.18.67-r0 (`images/linux-base/Dockerfile`, `images.md`), comme aux chantiers 8b et 8d ;
+  `busybox` 1.37.0-r32 et `musl` 1.2.6-r3 ne changent pas. `wine` part de cette image.
 - **Pas de nouvelle API utilisée** : Os-x86 ne branche ni la route du shell, ni le relais, ni les
   rôles. Ce sera le travail des chantiers 10, 11, 12 et 7.
 - **Docs** : `README.md`, `features.md` et le changelog (fr, en) parlent de 3.7.0. La colonne
@@ -101,6 +105,8 @@ Constat, **non réglé dans ce chantier** :
   ici (339 A : essai réel prévu dans Os-x86 après une version de Kazo, c'est-à-dire aux chantiers 10
   et 11).
 - Les tests `guest` : la CI les lance.
+- L'image avec le nouveau `linux-virt` n'a pas été construite en local : la CI des images la
+  construit et l'essaie.
 
 ## Piège
 
