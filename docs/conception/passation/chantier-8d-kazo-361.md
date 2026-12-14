@@ -4,6 +4,9 @@ PR `j0/8d-kazo-361` → `j0/base`. Suite du chantier 8c ([note](chantier-8c-kazo
 321 A : Kazo publie 3.6.1 avec le correctif de Kazo-ca/Os#642 (PR Kazo #643), puis Os-x86 et
 BoxedWine l'épinglent, chacun par sa PR.
 
+> **Suite au chantier 8e** : Os-x86 est épinglé sur Kazo 3.7.0 (ADR 0249, 0251 à 0255 de Kazo, décision
+> 368 A). Voir [la note du chantier 8e](chantier-8e-kazo-370.md).
+
 ## Ce qui change
 
 - **Kazo 3.6.1** épinglé : sous-module `external/KazoOs` sur `v3.6.1` (avant : `v3.5.2`). Le
