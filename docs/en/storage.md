@@ -330,12 +330,18 @@ Progress: `ReadingManifest`, then `Copying` (bytes copied and verified out of th
 | `Personal` | `osx86/users/<user>/images/<image>/<version>/` | the user of the calling app (decision 128), within that user's rights |
 | `Shared` | `osx86/images/<image>/<version>/` | an authenticated administrator (124.4) |
 
-Through `Ix86`, an app needs the `x86.vm.use` permission. **Provisional, waiting for Benoit's
-answer (question 1 of the work item)**: `Ix86` accepts `Personal` only; `Shared` answers
+Through `Ix86`, an app needs the `x86.vm.use` permission. For now (question 1 of the work item,
+Benoit's answer A on 2026-12-15), `Ix86` accepts `Personal` only; `Shared` answers
 `admin-required`, because a Feature service cannot open Kazo's authentication (Kazo ADR 0247).
 Shared imports will come through the admin page or the admin command. The protocol's `user`
 (32 hexadecimal digits) selects the personal repository for `read-state`, `read-manifest`,
 `delete`, `list`, `verify` and `import`; the lock of a personal image includes the user too.
+
+`Ix86.GetImagesAsync(CancellationToken)` (question 2 of the work item, answer A) lists the images
+the caller can boot: its personal images, then the shared images, each group sorted by identifier
+then version. It needs `x86.vm.use` too. An incomplete image (import in progress), one of an old
+format or of an unknown engine is not listed, nor are another user's personal images (decision
+128). Without an image repository the answer is `storage-failed`.
 
 `Ix86` error codes: `image-invalid` (invalid pack or manifest), `unsupported-format`,
 `image-integrity` (altered file), `storage-full` (quota), `admin-required`, `storage-failed`.

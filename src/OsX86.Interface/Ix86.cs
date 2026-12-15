@@ -106,6 +106,17 @@ public interface Ix86
     ValueTask<ImageSummary> ImportImageAsync(object file, ImageScope scope, IProgress<ImportProgress>? progress, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Lists the images the caller can boot (ADR 0003): its personal images, then the shared images of
+    /// the machine. Only complete images that this version of Os-x86 can open are listed: an import
+    /// in progress, or an image of an older format, is left out. Another user's personal images are
+    /// never listed (decision 128).
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the listing.</param>
+    /// <returns>The images, personal ones first, each group sorted by identifier then version.</returns>
+    /// <exception cref="X86Exception"><see cref="X86ErrorCodes.StorageFailed"/> (no image repository on this host, or the storage failed).</exception>
+    ValueTask<IReadOnlyList<ImageSummary>> GetImagesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
     /// Opens the screen of a VM for the caller's window (ADR 0002), starting the VM when needed: the
     /// app attaches its canvas, sends the pointer and the keys, and sets the sound. Os-x86 opens no
     /// window itself (decision 106). One screen per VM at a time; the screen is an application of the

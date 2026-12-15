@@ -188,6 +188,47 @@ public sealed class FeatureServiceTests
         Assert.Equal(X86ErrorCodes.StorageFailed, (await Assert.ThrowsAsync<X86Exception>(async () => await service.ImportImageAsync(new object(), ImageScope.Personal, null, None))).Code);
     }
 
+    [Fact]
+    public async Task Listing_images_gives_the_callers_personal_images_then_the_shared_ones_that_can_boot()
+    {
+        await using var rig = new VmTestRig();
+        var worker = new OsX86.Tests.Storage.SimulatedStorageWorkerChannel();
+        var v86 = new Dictionary<string, string> { ["v86"] = "0.5.0" };
+        var unkernel = new Dictionary<string, string> { ["unkernel"] = "0.9.0" };
+        worker.Images.Add(new { image = "freedos", version = "1.3.0", size = 300, bytesOnDisk = 300, complete = true, format = 1, engine = v86 });
+        worker.Images.Add(new { image = "alpine", version = "3.21.0", size = 200, bytesOnDisk = 200, complete = true, format = 1, engine = v86 });
+        worker.Images.Add(new { image = "half", version = "1.0.0", size = 100, bytesOnDisk = 10, complete = false, format = 1, engine = v86 });
+        worker.Images.Add(new { image = "old", version = "1.0.0", size = 100, bytesOnDisk = 100, complete = true, format = 0, engine = v86 });
+        worker.UserImages[User.ToString("N")] = [new { image = "android", version = "17.0.0", size = 900, bytesOnDisk = 900, complete = true, format = 1, engine = unkernel }];
+        worker.UserImages[Guid.NewGuid().ToString("N")] = [new { image = "theirs", version = "1.0.0", size = 1, bytesOnDisk = 1, complete = true, format = 1, engine = v86 }];
+        await using var store = new OsX86.Storage.ImageStore(worker);
+        var service = new X86FeatureService(new TestServiceContext { Caller = Caller(User, X86Permissions.VmUse) }, () => rig.Manager, () => store);
+
+        IReadOnlyList<ImageSummary> images = await service.GetImagesAsync(None);
+
+        Assert.Equal(
+            [
+                new ImageSummary("android", "17.0.0", "unkernel", 900, ImageScope.Personal),
+                new ImageSummary("alpine", "3.21.0", "v86", 200, ImageScope.Shared),
+                new ImageSummary("freedos", "1.3.0", "v86", 300, ImageScope.Shared),
+            ],
+            images);
+    }
+
+    [Fact]
+    public async Task Listing_images_needs_vm_use_and_a_repository()
+    {
+        await using var rig = new VmTestRig();
+        var worker = new OsX86.Tests.Storage.SimulatedStorageWorkerChannel();
+        await using var store = new OsX86.Storage.ImageStore(worker);
+        var without = new X86FeatureService(new TestServiceContext { Caller = Caller(User, X86Permissions.ProgramsLaunch) }, () => rig.Manager, () => store);
+        var noStore = new X86FeatureService(new TestServiceContext { Caller = Caller(User, X86Permissions.VmUse) }, () => rig.Manager);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(async () => await without.GetImagesAsync(None));
+        Assert.Equal(X86ErrorCodes.StorageFailed, (await Assert.ThrowsAsync<X86Exception>(async () => await noStore.GetImagesAsync(None))).Code);
+        Assert.Empty(worker.Posted);
+    }
+
     /// <summary>An <see cref="IProgress{T}"/> that reports on the caller's thread (Progress&lt;T&gt; posts later).</summary>
     private sealed class SyncProgress<T>(Action<T> report) : IProgress<T>
     {

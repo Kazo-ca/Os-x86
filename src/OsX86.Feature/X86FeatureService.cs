@@ -136,6 +136,11 @@ public sealed class X86FeatureService : Ix86
     }
 
     /// <inheritdoc />
+    /// <remarks>The same right as importing a personal image or booting one: <see cref="X86Permissions.VmUse"/>.</remarks>
+    public ValueTask<IReadOnlyList<ImageSummary>> GetImagesAsync(CancellationToken cancellationToken) =>
+        For(X86Permissions.VmUse).GetImagesAsync(cancellationToken);
+
+    /// <inheritdoc />
     /// <remarks>ADR 0002 §4: the same right as starting the VM.</remarks>
     public ValueTask<IVmScreen> OpenScreenAsync(Guid vmId, ScreenOptions options, CancellationToken cancellationToken) =>
         For(X86Permissions.VmUse).OpenScreenAsync(vmId, options, cancellationToken);

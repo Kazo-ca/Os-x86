@@ -37,6 +37,34 @@ internal static class ImageImport
         }
     }
 
+    /// <summary>The complete, supported images <paramref name="userId"/> can boot: personal ones first, then shared ones (ADR 0003, decision 128).</summary>
+    /// <exception cref="X86Exception"><see cref="X86ErrorCodes.StorageFailed"/> without a repository, or the code of the storage error.</exception>
+    public static async ValueTask<IReadOnlyList<ImageSummary>> ListAsync(ImageStore? store, Guid userId, CancellationToken cancellationToken)
+    {
+        if (store is null)
+        {
+            throw new X86Exception(X86ErrorCodes.StorageFailed, "This host has no image repository (no origin private file system): no image can be listed here.");
+        }
+
+        try
+        {
+            IReadOnlyList<StoredImage> personal = await store.ListAsync(userId, cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<StoredImage> shared = await store.ListAsync(null, cancellationToken).ConfigureAwait(false);
+            return Bootable(personal).Concat(Bootable(shared)).Select(ToSummary).ToList();
+        }
+        catch (StorageException exception)
+        {
+            throw ToX86(exception);
+        }
+    }
+
+    /// <summary>The images that can boot, in a stable order: complete, of the current format, of a known engine.</summary>
+    private static IEnumerable<StoredImage> Bootable(IEnumerable<StoredImage> images) =>
+        images
+            .Where(image => image.Complete && image.IsSupported && EngineOf(image.Engine).Length > 0)
+            .OrderBy(image => image.Image, StringComparer.Ordinal)
+            .ThenBy(image => image.Version, StringComparer.Ordinal);
+
     /// <summary>An image of the store as a client sees it.</summary>
     public static ImageSummary ToSummary(StoredImage image) =>
         new(image.Image, image.Version, EngineOf(image.Engine), image.Size, image.Owner is null ? ImageScope.Shared : ImageScope.Personal);

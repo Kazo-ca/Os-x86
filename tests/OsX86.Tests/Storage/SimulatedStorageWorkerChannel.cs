@@ -44,6 +44,9 @@ internal sealed class SimulatedStorageWorkerChannel : IStorageWorkerChannel
     /// <summary>What <c>list</c> returns.</summary>
     public List<object> Images { get; } = [];
 
+    /// <summary>What <c>list</c> returns for a user's personal repository (ADR 0003), by the user's <c>N</c> id.</summary>
+    public Dictionary<string, List<object>> UserImages { get; } = [];
+
     /// <summary>What <c>list-layers</c> returns, per layer set.</summary>
     public Dictionary<string, List<object>> Layers { get; } = [];
 
@@ -169,7 +172,15 @@ internal sealed class SimulatedStorageWorkerChannel : IStorageWorkerChannel
                 await AnswerCancelAsync(root.GetProperty("target").GetInt32());
                 break;
             case "list":
-                await SendAsync(new { type = "images", id, images = Images, repositoryBytes = 1234 });
+                await SendAsync(new
+                {
+                    type = "images",
+                    id,
+                    images = root.TryGetProperty("user", out JsonElement listUser) && listUser.ValueKind == JsonValueKind.String
+                        ? UserImages.GetValueOrDefault(listUser.GetString()!, [])
+                        : Images,
+                    repositoryBytes = 1234,
+                });
                 break;
             case "delete":
                 States.Remove(Key(root));

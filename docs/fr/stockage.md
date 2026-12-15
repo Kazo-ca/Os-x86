@@ -333,13 +333,19 @@ La progression : `ReadingManifest`, puis `Copying` (octets copiés et vérifiés
 | `Personal` | `osx86/users/<usager>/images/<image>/<version>/` | l'usager de l'app appelante (décision 128), dans ses propres droits |
 | `Shared` | `osx86/images/<image>/<version>/` | un admin authentifié (124.4) |
 
-Par `Ix86`, une app a besoin de la permission `x86.vm.use`. **Provisoire, en attente de la
-réponse de Benoit (question 1 du chantier)** : `Ix86` n'accepte que `Personal` ; `Shared` répond
+Par `Ix86`, une app a besoin de la permission `x86.vm.use`. Pour l'instant (question 1 du
+chantier, réponse A de Benoit le 2026-12-15), `Ix86` n'accepte que `Personal` ; `Shared` répond
 `admin-required`, parce qu'un service de Feature ne peut pas ouvrir l'authentification de Kazo
 (ADR 0247 de Kazo). L'import partagé viendra par la page d'admin ou la commande d'admin. Le
 `user` du protocole (32 chiffres hexadécimaux) choisit le dépôt personnel pour `read-state`,
 `read-manifest`, `delete`, `list`, `verify` et `import` ; le verrou d'une image personnelle porte
 aussi l'usager.
+
+`Ix86.GetImagesAsync(CancellationToken)` (question 2 du chantier, réponse A) liste les images que
+l'appelant peut démarrer : ses images personnelles, puis les images partagées, chaque groupe trié
+par identifiant puis version. Il faut aussi `x86.vm.use`. Une image incomplète (import en cours),
+d'un ancien format ou d'un moteur inconnu n'est pas listée, ni les images personnelles d'un autre
+usager (décision 128). Sans dépôt d'images, la réponse est `storage-failed`.
 
 Codes d'erreur d'`Ix86` : `image-invalid` (paquet ou manifeste invalide), `unsupported-format`,
 `image-integrity` (fichier altéré), `storage-full` (quota), `admin-required`, `storage-failed`.

@@ -102,6 +102,10 @@ public sealed class X86Service : Ix86
         ImageImport.ImportAsync(Images, UserId, file, scope, progress, cancellationToken);
 
     /// <inheritdoc />
+    public ValueTask<IReadOnlyList<ImageSummary>> GetImagesAsync(CancellationToken cancellationToken) =>
+        ImageImport.ListAsync(Images, UserId, cancellationToken);
+
+    /// <inheritdoc />
     public ValueTask<IVmScreen> OpenScreenAsync(Guid vmId, ScreenOptions options, CancellationToken cancellationToken) =>
         Manager.OpenScreenAsync(UserId, vmId, options, cancellationToken);
 

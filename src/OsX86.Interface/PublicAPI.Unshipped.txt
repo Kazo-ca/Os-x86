@@ -212,6 +212,7 @@ OsX86.Interface.ImportProgress.ImportProgress(OsX86.Interface.ImportPhase Phase,
 OsX86.Interface.ImportProgress.Phase.get -> OsX86.Interface.ImportPhase
 OsX86.Interface.ImportProgress.Phase.init -> void
 OsX86.Interface.Ix86.ImportImageAsync(object! file, OsX86.Interface.ImageScope scope, System.IProgress<OsX86.Interface.ImportProgress!>? progress, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<OsX86.Interface.ImageSummary!>
+OsX86.Interface.Ix86.GetImagesAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<OsX86.Interface.ImageSummary!>!>
 const OsX86.Interface.X86ErrorCodes.ImageIntegrity = "image-integrity" -> string!
 const OsX86.Interface.X86ErrorCodes.ImageInvalid = "image-invalid" -> string!
 const OsX86.Interface.X86ErrorCodes.StorageFull = "storage-full" -> string!
