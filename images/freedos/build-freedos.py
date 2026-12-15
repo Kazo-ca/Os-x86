@@ -42,6 +42,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -51,6 +52,10 @@ IMAGE_VERSION = "0.2.0"
 FREEDOS_VERSION = "1.4"
 ARCHIVE_NAME = "FD14-LiteUSB.zip"
 ARCHIVE_URL = f"https://download.freedos.org/{FREEDOS_VERSION}/{ARCHIVE_NAME}"
+# The same file on ibiblio, the FreeDOS archive that download.freedos.org redirects to; tried when
+# download.freedos.org does not answer (it timed out from GitHub's runners twice on 2026-12-15).
+# The pinned SHA-256 below is checked whichever address served the file.
+ARCHIVE_MIRROR_URL = f"https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/{FREEDOS_VERSION}/{ARCHIVE_NAME}"
 # Published in verify.txt of the FreeDOS 1.4 release (ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/1.4/official/).
 ARCHIVE_SHA256 = "857dcd2ebf9d3d094320154db5fb5b830acba6fb98f981a95a0ca7ab3350338b"
 DISK_IN_ARCHIVE = "FD14LITE.img"
@@ -216,7 +221,11 @@ def build(download_dir: Path, output: Path) -> dict:
     output.mkdir(parents=True, exist_ok=True)
     print(f"FreeDOS {FREEDOS_VERSION} LiteUSB (official release)")
     archive = download_dir / ARCHIVE_NAME
-    download(ARCHIVE_URL, archive, ARCHIVE_SHA256, MAX_ARCHIVE_BYTES)
+    try:
+        download(ARCHIVE_URL, archive, ARCHIVE_SHA256, MAX_ARCHIVE_BYTES)
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+        print(f"  {ARCHIVE_URL} failed ({error}); trying the ibiblio mirror")
+        download(ARCHIVE_MIRROR_URL, archive, ARCHIVE_SHA256, MAX_ARCHIVE_BYTES)
     disk = read_disk(archive)
     print(f"  {DISK_IN_ARCHIVE}: {len(disk)} bytes, sha256 {sha256_bytes(disk)[:12]}...")
     image = customise(disk, output)

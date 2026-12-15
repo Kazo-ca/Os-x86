@@ -1,5 +1,6 @@
 using Microsoft.Playwright;
 using OsX86.Engine;
+using OsX86.Engine.Unkernel;
 using OsX86.Engine.V86;
 using OsX86.Storage;
 using OsX86.Vm;
@@ -16,19 +17,21 @@ internal sealed class PlaywrightEngineWorkerChannel : IEngineWorkerChannel
 {
     private readonly IPage _page;
     private readonly PlaywrightWorkerHub _hub;
+    private readonly EngineKind _engine;
     private int _host;
 
-    public PlaywrightEngineWorkerChannel(IPage page, PlaywrightWorkerHub hub)
+    public PlaywrightEngineWorkerChannel(IPage page, PlaywrightWorkerHub hub, EngineKind engine = EngineKind.V86)
     {
         _page = page;
         _hub = hub;
+        _engine = engine;
     }
 
     public async ValueTask StartAsync(Func<string, ValueTask> onMessage, CancellationToken cancellationToken)
     {
         // The handler is registered before the worker exists: its first message (ready) is never lost.
         int host = await _hub.ReserveAsync(onMessage);
-        _host = await _page.EvaluateAsync<int>("() => window.vm.createHost()");
+        _host = await _page.EvaluateAsync<int>("engine => window.vm.createHost(engine)", EngineNames.Of(_engine));
         PlaywrightWorkerHub.Bind(host, _host);
     }
 
@@ -132,10 +135,16 @@ internal sealed class PlaywrightWorkerHub
     }
 }
 
-/// <summary>Creates one <see cref="V86Engine"/> per run, each on its own worker of the test page.</summary>
+/// <summary>Creates one <see cref="V86Engine"/> or <see cref="UnkernelEngine"/> per run, each on its own worker of the test page.</summary>
 internal sealed class PlaywrightEngineFactory(IPage page, PlaywrightWorkerHub hub) : IEngineFactory
 {
     public IEngine Create() => new V86Engine(new PlaywrightEngineWorkerChannel(page, hub));
+
+    public IEngine Create(EngineKind kind) => kind switch
+    {
+        EngineKind.Unkernel => new UnkernelEngine(new PlaywrightEngineWorkerChannel(page, hub, EngineKind.Unkernel)),
+        _ => Create(),
+    };
 }
 
 /// <summary>

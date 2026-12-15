@@ -10,16 +10,22 @@ namespace OsX86.Storage;
 /// "boot": {"kind": "linux", "cmdline": "root=/dev/sda ro console=ttyS0 ...", "disks": {"hda": "rootfs"},
 ///          "readyMarker": "OSX86-READY", "prompt": "osx86# ", "memoryMiB": 256, "console": "serial0"}
 /// </code>
+/// An unkernel image (ADR 0005) boots its distribution file system with the vendored kernel:
+/// <code>
+/// "boot": {"kind": "unkernel", "variant": "default", "disks": {"distro": "rootfs"}, "memoryMiB": 512}
+/// </code>
+/// where <c>cmdline</c>, when present, is added to the kernel's own command line.
 /// Unknown keys (<c>agent</c>, <c>display</c>, ...) are ignored, as everywhere in the manifest.
 /// </summary>
-/// <param name="Kind"><c>linux</c> (kernel and initramfs) or <c>dos</c> (the BIOS boots <c>hda</c>); another kind is kept and refused by the engine.</param>
+/// <param name="Kind"><c>linux</c> (kernel and initramfs), <c>dos</c> (the BIOS boots <c>hda</c>) or <c>unkernel</c> (the vendored kernel boots <c>distro</c>); another kind is kept and refused by the engine.</param>
 /// <param name="KernelCommandLine">The kernel command line (Linux).</param>
 /// <param name="Disks">The disks of the guest: disk name (<c>hda</c>) to logical file of the manifest (<c>rootfs</c>).</param>
 /// <param name="ReadyMarker">What the guest prints once it is up (<c>OSX86-READY</c>).</param>
 /// <param name="Prompt">The prompt of the serial shell, when there is one.</param>
 /// <param name="MemoryMiB">The memory the image asks for.</param>
 /// <param name="Console">Where the boot messages go (<c>serial0</c>, or the VGA screen when absent).</param>
-public sealed record ImageBootSection(string Kind, string? KernelCommandLine, IReadOnlyDictionary<string, string> Disks, string? ReadyMarker, string? Prompt, int? MemoryMiB, string? Console)
+/// <param name="Variant">unkernel: the kernel, <c>default</c> or <c>android</c> (<c>default</c> when absent).</param>
+public sealed record ImageBootSection(string Kind, string? KernelCommandLine, IReadOnlyDictionary<string, string> Disks, string? ReadyMarker, string? Prompt, int? MemoryMiB, string? Console, string? Variant = null)
 {
     /// <summary>The largest memory a manifest may ask for (the engine bounds it further).</summary>
     public const int MaxMemoryMiB = 65536;
@@ -43,7 +49,7 @@ public sealed record ImageBootSection(string Kind, string? KernelCommandLine, IR
             throw Invalid("'boot.kind' must be a lowercase name");
         }
 
-        return new ImageBootSection(kind, ReadString(boot, "cmdline"), ReadDisks(boot, files), ReadString(boot, "readyMarker"), ReadString(boot, "prompt"), ReadMemory(boot), ReadString(boot, "console"));
+        return new ImageBootSection(kind, ReadString(boot, "cmdline"), ReadDisks(boot, files), ReadString(boot, "readyMarker"), ReadString(boot, "prompt"), ReadMemory(boot), ReadString(boot, "console"), ReadString(boot, "variant"));
     }
 
     private static StorageException Invalid(string what) => new(StorageErrorCodes.ManifestInvalid, $"The manifest is invalid: {what}.");

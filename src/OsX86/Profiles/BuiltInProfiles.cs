@@ -5,7 +5,7 @@ namespace OsX86.Profiles;
 /// <summary>
 /// The profiles Os-x86 ships (decision 183 A: the ready-made models are delivered in the profile
 /// format): one for the Alpine test image with the guest agent (work items 2 and 5) and one for
-/// <c>linux-base</c> (work item 4). Their image versions are the ones the recipes build.
+/// <c>linux-base</c> (work item 4), and the Alpine aarch64 image of the unkernel engine (Kazo Droid work item 2). Their image versions are the ones the recipes build.
 /// </summary>
 public static class BuiltInProfiles
 {
@@ -66,8 +66,26 @@ public static class BuiltInProfiles
         Prefix = null,
     };
 
+    /// <summary>
+    /// The Alpine aarch64 image of the unkernel engine (Kazo Droid work item 2, ADR 0005): Linux
+    /// compiled to WebAssembly, the guest's own programs through its JIT. No agent and no serial
+    /// console: <c>x86 shell</c> opens a terminal session (pty) of the engine. Kazo hosts no image
+    /// (ADR 0003): the user builds it with <c>images/alpine-aarch64/build-alpine-aarch64.py</c> and
+    /// brings it in.
+    /// </summary>
+    public static VmProfile AlpineAarch64 { get; } = new()
+    {
+        Name = "alpine-aarch64",
+        Kind = VmKind.Linux,
+        Image = "alpine-aarch64",
+        ImageVersion = "0.1.0",
+        MemoryMiB = 256,
+        SerialConsole = false,
+        Prefix = null,
+    };
+
     /// <summary>Every built-in profile, in display order.</summary>
-    public static IReadOnlyList<VmProfile> All { get; } = [AlpineTest, LinuxBase, Wine, Dos];
+    public static IReadOnlyList<VmProfile> All { get; } = [AlpineTest, LinuxBase, Wine, Dos, AlpineAarch64];
 
     /// <summary>Finds a built-in profile by name (ordinal, case-insensitive).</summary>
     public static VmProfile? Find(string? name) =>

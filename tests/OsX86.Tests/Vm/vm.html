@@ -14,14 +14,19 @@
   Work item 6b: window.vm.createStorageHost() starts the storage worker the same way (same
   numbering, same binding), for the production ImageStore (PlaywrightStorageWorkerChannel).
 
+  Kazo Droid work item 2: window.vm.createHost("unkernel") starts the unkernel engine worker
+  (unkernel-host.js) instead (X86ShellUnkernelGuestTests).
+
   Query parameters: host=<url of v86-host.js>, image=<url of the directory that holds manifest.json>
-  (the Alpine test image, optional), storage=<url of storage-host.js> (optional).
+  (the Alpine test image, optional), storage=<url of storage-host.js> (optional),
+  unkernel=<url of unkernel-host.js> (optional).
 -->
 <script type="module">
   const params = new URLSearchParams(location.search);
   const hostUrl = new URL(params.get("host"), location.href).href;
   const imageUrl = params.get("image") ? new URL(params.get("image"), location.href).href : null;
   const storageUrl = params.get("storage") ? new URL(params.get("storage"), location.href).href : null;
+  const unkernelUrl = params.get("unkernel") ? new URL(params.get("unkernel"), location.href).href : null;
   const OPFS_DIRECTORY = "osx86-test";
   const hosts = new Map();
   let nextHost = 1;
@@ -50,9 +55,9 @@
   window.vm = {
     prepare: copyImageToOpfs,
 
-    /** Starts an engine worker; its messages go to the binding, numbered without gaps. */
-    async createHost() {
-      const { createHost } = await import(hostUrl);
+    /** Starts an engine worker (v86, or unkernel when asked); its messages go to the binding, numbered without gaps. */
+    async createHost(engine) {
+      const { createHost } = await import(engine === "unkernel" ? unkernelUrl : hostUrl);
       const id = nextHost++;
       let sequence = 0;
       const callback = { invokeMethodAsync: async (method, json) => { if (method === "OnWorkerMessage") window.osx86WorkerMessage(id, sequence++, json); } };

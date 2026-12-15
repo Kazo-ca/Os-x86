@@ -135,6 +135,26 @@ the chunks in order, then the other files of the directory (licences, sources), 
 temporary `.part` file renamed at the end. The import in the browser is described in
 [`storage.md`](storage.md#images-brought-by-the-user-kazo-droid-work-item-3-adr-0003).
 
+## Images of the unkernel engine
+
+Kazo Droid work item 2 ([ADR 0005](adr/0005-unkernel-engine-in-the-worker.md),
+[`unkernel-engine.md`](unkernel-engine.md)). The manifest names **exactly one** known engine:
+`{"v86": …}` or `{"unkernel": …}`. `pack-image.py pack` takes it from `--engine NAME=VERSION`
+(v86 by default). unkernel has no zstd decoder: its distribution is a **stored** entry
+(`--stored NAME`, repeatable), copied as it is into the blob, with no `rawSize` or `blockSize`.
+Its `sha256` is the entry's. A pack whose entries are all stored needs no zstd; `check`,
+`extract` and `info` read them too.
+
+```sh
+python -I images/tools/pack-image.py pack --image alpine-aarch64 --version 0.1.0 \
+  --engine unkernel=0.3.0 --stored rootfs --entry rootfs=alpine.erofs \
+  --boot-json boot.json --output pack
+```
+
+with `boot.json` = `{"kind": "unkernel", "variant": "default", "disks": {"distro": "rootfs"},
+"memoryMiB": 256}`. The recipe `images/alpine-aarch64/build-alpine-aarch64.py` does all this for
+the Alpine aarch64 test image.
+
 ## The recipes
 
 ### linux-base (201 A)

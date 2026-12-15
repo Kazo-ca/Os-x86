@@ -15,7 +15,7 @@ French only). Decisions: 165 A (several VMs, memory limit), 166 A (what an "appl
 | Path | Content |
 | --- | --- |
 | `src/OsX86/Vm/` | `VmRegistry` and its document (`VmRegistryDocument`, `VmRecord`, `IVmRegistryStore`), `VmManager` (the machine's VMs, the budget), `VmInstance` (the lifecycle of one VM), `VmApplication`, the consoles (`VmConsoles.cs`), `MemoryBudget`, `IEngineFactory` and `IBootImageSource` with `BootImage`, `JsEngineFactory` and `VmHost` (`VmHostServices.cs`), `StoreBootImageSource` (work item 6b), `X86Service` (the implementation of `Ix86`) |
-| `src/OsX86/Profiles/` | `VmProfile` (the `.x86profile` format), `BuiltInProfiles` (`alpine-test`, `linux-base`) |
+| `src/OsX86/Profiles/` | `VmProfile` (the `.x86profile` format), `BuiltInProfiles` (`alpine-test`, `linux-base`, `wine`, `dos`, `alpine-aarch64`) |
 | `src/OsX86.Feature/` | `X86Command` in four files (dispatch, `vm`, `shell`, `profile`), `CommandArguments`, `TerminalTextFilter`, `X86Runtime` (the shared manager), `X86Files` (Kazo files, the registry store) |
 | `src/OsX86.Interface/` | `Ix86` extended, `IVmConsole`, `VmConsoleOptions`, `X86Exception` and `X86ErrorCodes`, `VmMemoryBudgetExceededException` |
 | `src/OsX86.Os/` | the dev host: `Program.cs` installs engine, storage and catalog (`VmHost`), `DevImages.cs` reads the packs built locally (work item 6b) |
@@ -189,8 +189,8 @@ profiles: **`linux-base`** (256 MiB, serial, no prefix: its guest users come wit
 work items 9 and 10; default of `x86 vm create` since work item 6b) **`wine`** (the wine image of work item 9, VM of Windows programs, 512 MiB, serial, default
 prefix `default`; work item 10, [`programs.md`](programs.md)), **`dos`** (image `freedos` 0.2.0,
 VM of DOS programs of the kind `dos`, 64 MiB, neither agent nor serial console, no prefix; work item
-11, [`programs.md`](programs.md#dos-programs-work-item-11)) and **`alpine-test`** (the
-Alpine test image with the agent, 128 MiB, serial, prefix `test`). An imported profile (`x86 profile import`) is kept in the
+11, [`programs.md`](programs.md#dos-programs-work-item-11)), **`alpine-test`** (the
+Alpine test image with the agent, 128 MiB, serial, prefix `test`) and **`alpine-aarch64`** (the Alpine aarch64 image of the unkernel engine, 256 MiB, neither agent nor serial console: `x86 shell` opens a pty session there; Kazo Droid work item 2, [`unkernel-engine.md`](unkernel-engine.md)). An imported profile (`x86 profile import`) is kept in the
 user's registry and hides a shipped profile of the same name.
 
 ## The `x86` command

@@ -39,6 +39,9 @@ jobs:
       - name: Check the vendored v86 (same bytes as a fresh download, patches applied)
         run: python3 -I tools/v86/vendor-v86.py --check
 
+      - name: Check the vendored unkernel (bytes of VENDOR.json, notices, Feature within 64 MiB)
+        run: python3 -I tools/unkernel/vendor-unkernel.py --check
+
       - name: Build (Release, packages)
         run: dotnet build OsX86.sln -c Release -warnaserror
 

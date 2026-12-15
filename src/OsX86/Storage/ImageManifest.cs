@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using OsX86.Engine;
 
 namespace OsX86.Storage;
 
@@ -54,13 +55,7 @@ public sealed class ImageManifest
     /// <summary>The largest manifest text accepted, in bytes.</summary>
     public const int MaxManifestBytes = 1024 * 1024;
 
-    /// <summary>The key of <see cref="Engine"/> for an image v86 boots.</summary>
-    public const string V86EngineName = "v86";
-
-    /// <summary>The key of <see cref="Engine"/> for an image unkernel boots (ADR 0001, ADR 0003: the Android pack).</summary>
-    public const string UnkernelEngineName = "unkernel";
-
-    private ImageManifest(string json, string sha256, int format, string image, string version, IReadOnlyDictionary<string, string> engine, long size, int chunkSize, IReadOnlyList<string> chunkHashes, IReadOnlyDictionary<string, ImageFileEntry> files, ImageBootSection? boot)
+    private ImageManifest(string json, string sha256, int format, string image, string version, IReadOnlyDictionary<string, string> engine, EngineKind engineKind, long size, int chunkSize, IReadOnlyList<string> chunkHashes, IReadOnlyDictionary<string, ImageFileEntry> files, ImageBootSection? boot)
     {
         Boot = boot;
         Json = json;
@@ -69,6 +64,7 @@ public sealed class ImageManifest
         Image = image;
         Version = version;
         Engine = engine;
+        EngineKind = engineKind;
         Size = size;
         ChunkSize = chunkSize;
         ChunkHashes = chunkHashes;
@@ -90,8 +86,17 @@ public sealed class ImageManifest
     /// <summary>The image version (<see cref="StorageLayout.IsValidVersion"/>).</summary>
     public string Version { get; }
 
-    /// <summary>The engine versions the image was built for: <c>v86</c> or <c>unkernel</c>, plus any tool versions.</summary>
+    /// <summary>
+    /// The <c>engine</c> object as published: exactly one engine this version knows (<c>v86</c> or
+    /// <c>unkernel</c>, ADR 0005) with the version the image was built for; other keys are kept and ignored.
+    /// </summary>
     public IReadOnlyDictionary<string, string> Engine { get; }
+
+    /// <summary>The engine that starts the image.</summary>
+    public EngineKind EngineKind { get; }
+
+    /// <summary>The version of <see cref="EngineKind"/> the image was built for.</summary>
+    public string EngineVersion => Engine[EngineNames.Of(EngineKind)];
 
     /// <summary>The payload size, in bytes.</summary>
     public long Size { get; }
@@ -111,14 +116,11 @@ public sealed class ImageManifest
     /// <summary>How many chunks the payload has.</summary>
     public int ChunkCount => ChunkHashes.Count;
 
-    /// <summary>The engine that boots the image (ADR 0001): <see cref="V86EngineName"/> or <see cref="UnkernelEngineName"/>, the one of <see cref="Engine"/> this version knows.</summary>
-    public string EngineName => Engine.ContainsKey(V86EngineName) ? V86EngineName : UnkernelEngineName;
-
     /// <summary>The v86 version the image was built for.</summary>
-    /// <exception cref="InvalidOperationException">The image is for another engine (<see cref="EngineName"/>).</exception>
-    public string V86Version => Engine.TryGetValue(V86EngineName, out string? version)
-        ? version
-        : throw new InvalidOperationException($"The image {Image} {Version} is for the engine {EngineName}, not v86.");
+    /// <exception cref="InvalidOperationException">The image is not a v86 image.</exception>
+    public string V86Version => EngineKind == EngineKind.V86
+        ? Engine[EngineNames.V86]
+        : throw new InvalidOperationException($"The image {Image} {Version} is an image of {EngineNames.Of(EngineKind)}, not of v86.");
 
     /// <summary>The name of the chunk file <paramref name="index"/>: <c>chunk-00007.bin</c>.</summary>
     public static string ChunkFileName(int index)
@@ -181,13 +183,13 @@ public sealed class ImageManifest
         int format = ReadFormat(root);
         string image = ReadName(root, "image", StorageLayout.IsValidImageId, "an image identifier (lowercase letters, digits and dashes)");
         string version = ReadName(root, "version", StorageLayout.IsValidVersion, "a semantic version");
-        IReadOnlyDictionary<string, string> engine = ReadEngine(root);
+        (IReadOnlyDictionary<string, string> engine, EngineKind engineKind) = ReadEngine(root);
         long size = ReadInteger(root, "size", 1, MaxSize);
         int chunkSize = (int)ReadInteger(root, "chunkSize", MinChunkSize, MaxChunkSize);
         IReadOnlyList<string> chunks = ReadChunks(root, size, chunkSize);
         IReadOnlyDictionary<string, ImageFileEntry> files = ReadFiles(root, size);
         ImageBootSection? boot = ImageBootSection.Read(root, files);
-        return new ImageManifest(json, sha256, format, image, version, engine, size, chunkSize, chunks, files, boot);
+        return new ImageManifest(json, sha256, format, image, version, engine, engineKind, size, chunkSize, chunks, files, boot);
     }
 
     private static JsonDocument ParseDocument(string json)
@@ -257,7 +259,7 @@ public sealed class ImageManifest
         return number;
     }
 
-    private static IReadOnlyDictionary<string, string> ReadEngine(JsonElement root)
+    private static (IReadOnlyDictionary<string, string> Engine, EngineKind Kind) ReadEngine(JsonElement root)
     {
         JsonElement element = Require(root, "engine", JsonValueKind.Object, "an object");
         var engine = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -274,19 +276,19 @@ public sealed class ImageManifest
             }
         }
 
-        // ADR 0001: the manifest names its engine; none or two of them is refused, nothing written (169).
-        int known = (engine.ContainsKey(V86EngineName) ? 1 : 0) + (engine.ContainsKey(UnkernelEngineName) ? 1 : 0);
-        if (known == 0)
+        // ADR 0005: one engine this version knows; an image for two engines would be ambiguous.
+        EngineKind[] known = [.. engine.Keys.Select(static name => (Known: EngineNames.TryParse(name, out EngineKind kind), kind)).Where(static k => k.Known).Select(static k => k.kind)];
+        if (known.Length == 0)
         {
-            throw Invalid("'engine' names no engine this version knows ('v86' or 'unkernel')");
+            throw Invalid($"'engine' names no engine this version knows ({string.Join(" or ", EngineNames.All)})");
         }
 
-        if (known == 2)
+        if (known.Length > 1)
         {
-            throw Invalid("'engine' names both 'v86' and 'unkernel'; an image is for one engine");
+            throw Invalid($"'engine' names more than one engine ({string.Join(" and ", known.Select(EngineNames.Of))})");
         }
 
-        return new ReadOnlyDictionary<string, string>(engine);
+        return (new ReadOnlyDictionary<string, string>(engine), known[0]);
     }
 
     private static IReadOnlyList<string> ReadChunks(JsonElement root, long size, int chunkSize)

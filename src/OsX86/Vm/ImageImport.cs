@@ -1,3 +1,4 @@
+using OsX86.Engine;
 using OsX86.Interface;
 using OsX86.Storage;
 
@@ -71,9 +72,7 @@ internal static class ImageImport
 
     /// <summary>The engine an image names (ADR 0001); an image of an unknown engine is never stored, so the fallback only covers a damaged listing.</summary>
     private static string EngineOf(IReadOnlyDictionary<string, string> engine) =>
-        engine.ContainsKey(ImageManifest.V86EngineName) ? ImageManifest.V86EngineName
-        : engine.ContainsKey(ImageManifest.UnkernelEngineName) ? ImageManifest.UnkernelEngineName
-        : string.Empty;
+        EngineNames.All.FirstOrDefault(engine.ContainsKey) ?? string.Empty;
 
     /// <summary>The storage error as the client's error: the pack, the integrity, the room, or the store itself.</summary>
     internal static X86Exception ToX86(StorageException exception)

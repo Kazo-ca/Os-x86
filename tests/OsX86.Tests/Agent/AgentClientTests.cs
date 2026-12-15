@@ -60,7 +60,10 @@ public sealed class AgentClientTests
         Assert.Equal(new AgentStatus(1, TimeSpan.FromSeconds(12), 180, 0, 0, true), status);
         Assert.Same(status, client.Status);
         Assert.True(client.IsConnected);
-        Assert.Equal(1, channel.Request("ping").GetProperty("id").GetInt64());
+        // The first ping has id 1. A loaded runner can let the probe interval of Fast pass before the
+        // simulated agent answers, so a second ping may be sent: its count is not part of this test
+        // (Connect_asks_again_while_the_guest_is_still_booting covers repeated probes).
+        Assert.Equal(1, channel.Requests("ping").First().GetProperty("id").GetInt64());
     }
 
     [Fact]

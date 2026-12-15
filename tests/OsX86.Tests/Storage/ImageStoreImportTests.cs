@@ -206,13 +206,14 @@ public sealed class ImageStoreImportTests
     }
 
     [Fact]
-    public void An_unkernel_manifest_is_accepted_and_does_not_start_on_v86()
+    public void An_unkernel_manifest_is_accepted_and_is_not_a_v86_image()
     {
         ImageManifest manifest = ImageManifest.Parse(TestManifests.With("engine", new Dictionary<string, object?> { ["unkernel"] = "0.1.0" }));
 
-        Assert.Equal(ImageManifest.UnkernelEngineName, manifest.EngineName);
+        // Work item 2 starts it on UnkernelEngine (ImageBoot tests); it never reaches v86.
+        Assert.Equal(EngineKind.Unkernel, manifest.EngineKind);
+        Assert.Equal("0.1.0", manifest.EngineVersion);
         Assert.Throws<InvalidOperationException>(() => manifest.V86Version);
-        Assert.Equal(EngineErrorCodes.BootUnsupported, Assert.Throws<EngineException>(() => ImageBoot.CreateStartOptions(manifest)).Code);
     }
 
     [Fact]

@@ -22,7 +22,7 @@ unkernel garde la pile TCP/IP de l'invité et demande à un « backend réseau �
 | Pièce | Rôle |
 |---|---|
 | `src/OsX86.Feature/wwwroot/engine/unkernel-net.js` | `relayBackend(post)` : le `NetBackend` donné à la `NetStack` d'unkernel dans le worker (`connect`, `lookup`, `udp`, `close`). Écritures découpées en morceaux de 256 Kio, `buffered` qui baisse à chaque `net-drain`. |
-| `src/OsX86/Engine/IConnectionNetworkEngine.cs` | Ce qu'un moteur à connexions expose : l'événement `NetworkMessageReceived` et `PostNetworkMessageAsync`. Le `UnkernelEngine` du chantier 2 l'implémentera. |
+| `src/OsX86/Engine/IConnectionNetworkEngine.cs` | Ce qu'un moteur à connexions expose : l'événement `NetworkMessageReceived` et `PostNetworkMessageAsync`. Le `UnkernelEngine` du chantier 2 l'implémente. |
 | `src/OsX86/Network/RelayNetworkBridge.cs` | Lit et écrit les messages `net-*` (JSON, octets en base64), garde l'ordre, applique la pause et la reprise, 256 connexions et 1 Mio par message au plus ; un message mal formé est ignoré. |
 | `src/OsX86/Network/RelayNetworkBackend.cs` | Le backend côté C# d'une VM : `Lookup`, `ConnectAsync` (décision, relais, journal), `RefuseDatagram`, `Tick`, `GuestFlow`. |
 | `UserNetwork.AttachConnections` | Branche une VM unkernel sur le réseau de l'usager ; une VM ne peut pas être branchée deux fois, sous l'une ou l'autre forme. |

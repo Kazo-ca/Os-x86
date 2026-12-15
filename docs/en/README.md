@@ -15,8 +15,9 @@
 | [`storage.md`](storage.md) | Storage: image manifest, verified download, OPFS repository, write layers, state of each user, catalog of the known images; images brought by the user (`.x86pack`, ADR 0003) and the data disk of a VM |
 | [`screen.md`](screen.md) | The screen session of a VM (`IVmScreen`): contract, one session per VM, pointer, keyboard, sound, capabilities; the v86 screen drawn in the worker |
 | [`engine.md`](engine.md) | The v86 engine in a Web Worker: `IEngine`, protocol, vendored v86 and patches, Alpine test image, tests, sources and licenses |
+| [`unkernel-engine.md`](unkernel-engine.md) | The unkernel engine (Linux compiled to WebAssembly, aarch64 programs): `UnkernelEngine`, worker and protocol, pty sessions, Alpine aarch64 image, budget, tests, limits |
 | [`android-plan.md`](android-plan.md) | The plan for Android in Kazo OS: unkernel as a second engine, the Kazo Droid app, an image brought by the user, work items and open questions |
-| [`adr/`](adr/README.md) | The ADRs of Os-x86 (0001 to 0004: unkernel engine, screen session, brought images, unkernel network) |
+| [`adr/`](adr/README.md) | The ADRs of Os-x86 (0001 to 0005: unkernel engine, screen session, brought images, unkernel network, building the unkernel engine) |
 | [`../conception/`](../conception/) | The design: approved plan, decisions register, question series, milestone 0 order (French only) |
 | [`../essais/`](../essais/) | The reports of the measurement prototypes (French only) |
 

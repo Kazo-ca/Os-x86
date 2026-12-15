@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OsX86.Engine;
 using System.Text.Json.Serialization;
 
 namespace OsX86.Storage;
@@ -148,7 +149,7 @@ public sealed class StoredObjectMetadata
             throw new StorageException(StorageErrorCodes.ManifestInvalid, $"The metadata is invalid: {exception.Message}", exception);
         }
 
-        if (metadata is null || !StorageLayout.IsValidImageId(metadata.Image) || !StorageLayout.IsValidVersion(metadata.ImageVersion) || metadata.Engine is null || !(metadata.Engine.ContainsKey(ImageManifest.V86EngineName) || metadata.Engine.ContainsKey(ImageManifest.UnkernelEngineName)))
+        if (metadata is null || !StorageLayout.IsValidImageId(metadata.Image) || !StorageLayout.IsValidVersion(metadata.ImageVersion) || metadata.Engine is null || !EngineNames.All.Any(metadata.Engine.ContainsKey))
         {
             throw new StorageException(StorageErrorCodes.ManifestInvalid, "The metadata is invalid: image, imageVersion or engine (v86 or unkernel) is missing or malformed.");
         }

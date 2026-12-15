@@ -3,5 +3,5 @@
   "project": "src/OsX86.Feature/OsX86.Feature.csproj",
   "category": "development",
   "tags": ["x86", "emulation", "virtual-machine", "wine", "dos"],
-  "license": "MIT"
+  "license": "MIT AND GPL-2.0-only"
 }
