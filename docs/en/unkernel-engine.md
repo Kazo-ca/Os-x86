@@ -19,7 +19,8 @@ format, an Alpine aarch64 image and the tests.
 | `src/OsX86/Engine/Unkernel/` | `UnkernelEngine`, `UnkernelStartOptions`, `UnkernelPty`, the protocol (`UnkernelProtocol`) |
 | `src/OsX86.Feature/wwwroot/engine/unkernel-host.js` | The module the C# imports: creates the worker and relays messages |
 | `src/OsX86.Feature/wwwroot/engine/unkernel-worker.js` | The worker: loads the SDK, starts the kernel inline, reads the distribution from the OPFS, opens ptys |
-| `src/OsX86.Feature/wwwroot/unkernel/` | The vendored SDK and kernels (`web.mjs`, `default.wasm`, `android.wasm`, GL renderer): **not there yet** (see Limits) |
+| `src/OsX86.Feature/wwwroot/unkernel/` | Vendored unkernel: the SDK (`web.mjs` and `_chunks/`), the `default.wasm` and `android.wasm` kernels, the GL renderer (`virgl.mjs`, `virgl.wasm`), the licenses and `VENDOR.json` (see [Vendoring](#vendoring)) |
+| `tools/unkernel/` | `build-unkernel.sh` (build from the fork), `vendor-unkernel.py` (copy and `--check`), `web-closure.mjs`, `describe-build.mjs`; workflow `unkernel-build.yml` |
 | `src/OsX86/Vm/VmConsoles.cs` | `PtyVmConsole`: a pty session behind `IVmConsole` |
 | `images/alpine-aarch64/` | The recipe of the Alpine aarch64 image |
 | `tests/OsX86.Tests/Engine/UnkernelEngineTests.cs` | `unit` tests (simulated worker) |
@@ -102,6 +103,31 @@ needs no zstd. The built-in profile `alpine-aarch64` (256 MiB, no agent, no seri
 this image. Kazo does not host it (ADR 0003): the user builds it and brings it in (import in work
 item 3).
 
+## Vendoring
+
+unkernel is **built from source**, from the wasmdroid fork (`Aditya1404Sal/unkernel`, branch
+`wasmdroid/v3`, commit `167b7b6`), the only one with the `android` kernel variant (Benoit's answer
+to Q1: A).
+
+1. `tools/unkernel/build-unkernel.sh` follows the fork's release workflow. It builds the patched
+   wasm-ld (LLVM 22), kwemu, the UP and SMP kernels of each variant (`default`, then `android`
+   with `arch/wasm/configs/android.config`), the data disk, the base initramfs, the GL renderer
+   and the SDK. It first downloads the pinned inputs the fork can no longer find (the
+   busybox-static removed from Alpine's CDN, taken from kernel.org's mirror with the same
+   SHA-256). It writes `build.json`: commits, tools, SHA-256 of every file.
+2. The **unkernel build** workflow (`unkernel-build.yml`) runs it by hand, or on a push that
+   changes `tools/unkernel/` on an `android/*` branch. The first build took 55 minutes on GitHub
+   Actions; the patched wasm-ld then stays cached. The `unkernel` artifact holds the result.
+3. `python3 -I tools/unkernel/vendor-unkernel.py DIR` checks that result against `build.json` and
+   copies it into `wwwroot/unkernel/` with `VENDOR.json`. That file gives the license
+   "MIT AND GPL-2.0-only", the license of each part and the sources of the GPL parts: the fork at
+   the given commit, Linux `7595a62d45e` with `kernel/patches/linux`, LLVM with
+   `kernel/patches/llvm`.
+4. CI runs `vendor-unkernel.py --check`: the bytes must be those of `VENDOR.json`, the notices
+   must be there, and the Feature's static files must stay under 64 MiB (31 MiB with unkernel).
+
+The Feature and its Store listing therefore move to "MIT AND GPL-2.0-only" (`store/store.json`).
+
 ## Tests
 
 - **`unit`:** `UnkernelEngineTests` covers the options, the budget, the `start` command, the lack
@@ -112,20 +138,16 @@ item 3).
   `x86 shell`. The pack is downloaded from a local origin into the OPFS, the VM boots, and
   `echo arch-$(uname -m)` answers `aarch64`. Ctrl+C interrupts `sleep 600` (status 130), `exit 5`
   gives 5, and the VM stops after the grace period. The test is skipped when the pack is not
-  built or unkernel is not vendored. `OSX86_UNKERNEL_DIR` can name a directory that holds
-  `web.mjs` and `default.wasm`. Measured on 2026-12-09 (Chromium 158, not isolated): download and
+  built or unkernel is not vendored. `OSX86_UNKERNEL_DIR` can name another directory that holds
+  `web.mjs` and `default.wasm`. CI's `guest` job builds the image and runs the test. Measured on 2026-12-09 (Chromium 158, not isolated): download and
   boot to the prompt in 0.9 s, Ctrl+C to the prompt in 50 ms.
 
 ## Limits
 
-- **SDK and kernels not vendored yet** in `wwwroot/unkernel/`: their source (the official npm
-  package, or the wasmdroid fork, the only one with the `android` variant) waits for Benoit's
-  answer. The `guest` test ran with the npm package `unkernel@0.3.0-261208-e33fa0c` outside the
-  repository.
 - The network goes through the relay (work item 4, ADR 0004: `net-*` messages,
   `IConnectionNetworkEngine`). No screen (work item 5, ADR 0002), no data disk or image import
   (work item 3).
-- No x86-64 bench (box64 or qemu-user) against v86 yet (trial E18).
+- x86 programs go through qemu-user, which costs a lot. Per [trial E18](../essais/e18-unkernel.md) (French), an x86-64 busybox is 2 to 6 times slower than the same i386 busybox in v86, and an i386 one 4 to 11 times. An aarch64 program runs 1.8 to 3.6 times faster than in v86. box64 (glibc, Debian) was not measured.
 
 ## Task list
 
@@ -137,5 +159,5 @@ item 3).
 - [x] `PtyVmConsole` and `x86 shell` on a pty
 - [x] `alpine-aarch64` profile and recipe
 - [x] `unit` and `guest` tests
-- [ ] Vendoring of the SDK, kernels and GL renderer (`tools/unkernel/` tool, `VENDOR.json`, licenses, "MIT AND GPL-2.0-only")
-- [ ] x86-64 bench against v86 (E18)
+- [x] Vendoring of the SDK, kernels and GL renderer (`tools/unkernel/` tool, `VENDOR.json`, licenses, "MIT AND GPL-2.0-only")
+- [x] x86-64 bench against v86 ([E18](../essais/e18-unkernel.md), French)
