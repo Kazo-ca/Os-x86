@@ -61,6 +61,13 @@ public static class NetworkJournalReasons
 
     /// <summary>The VM stopped.</summary>
     public const string VmStopped = "vm-stopped";
+
+    /// <summary>
+    /// The destination is an address no flow goes to (loopback, unspecified, link-local, multicast,
+    /// broadcast, or a name address the guest was never given): an unkernel guest's connection is
+    /// refused (ADR 0004 of Os-x86).
+    /// </summary>
+    public const string Reserved = "reserved";
 }
 
 /// <summary>

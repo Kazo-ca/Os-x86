@@ -116,6 +116,7 @@ public sealed class UserNetwork : IGatewayHost, IAsyncDisposable
     private readonly PrivateSwitch _switch;
     private readonly NetworkGateway _gateway;
     private readonly Dictionary<int, VmNetworkAttachment> _vms = [];
+    private readonly Dictionary<Guid, RelayNetworkBackend> _connectionVms = [];
     private const int JournalQueueBound = 4096; // a guest that floods refusals loses entries, never the host's memory
     private readonly Channel<NetworkJournalEntry> _journalQueue = Channel.CreateBounded<NetworkJournalEntry>(new BoundedChannelOptions(JournalQueueBound) { SingleReader = true, FullMode = BoundedChannelFullMode.DropWrite });
     private readonly Task _journalWriter;
@@ -132,6 +133,7 @@ public sealed class UserNetwork : IGatewayHost, IAsyncDisposable
         _switch = new PrivateSwitch(_gateway);
         _journalWriter = Task.Run(WriteJournalAsync);
         _ticker = hub.Time.CreateTimer(_ => Tick(), null, TickInterval, TickInterval);
+        Lifetime = lifetime;
     }
 
     /// <summary>The user.</summary>
@@ -149,6 +151,26 @@ public sealed class UserNetwork : IGatewayHost, IAsyncDisposable
     /// <summary>The lock of every frame and flow of this network.</summary>
     public Lock Sync { get; } = new();
 
+    /// <summary>Whether a connection may name its destination (a relay is there to resolve it, ADR 0004 of Os-x86 §2).</summary>
+    public bool ResolvesNames => _hub.Relay.ResolvesNames;
+
+    /// <summary>The limits of every flow.</summary>
+    internal NetworkLimits Limits => _hub.Limits;
+
+    /// <summary>The clock.</summary>
+    internal TimeProvider Time => _hub.Time;
+
+    /// <summary>The relay.</summary>
+    internal IRelayConnector Relay => _hub.Relay;
+
+    /// <summary>Ends when the hub goes away.</summary>
+    internal CancellationToken Lifetime { get; }
+
+    /// <summary>The flows of every VM of the user (gateway and connection VMs), for the per-user limit; under <see cref="Sync"/>.</summary>
+    internal int TotalFlowCount => _gateway.FlowCount + ConnectionFlowCount;
+
+    private int ConnectionFlowCount => _connectionVms.Values.Sum(static vm => vm.CountedFlows);
+
     /// <summary>The frames dropped so far, by reason (<see cref="DropReasons"/>).</summary>
     public IReadOnlyDictionary<string, long> Drops
     {
@@ -161,14 +183,26 @@ public sealed class UserNetwork : IGatewayHost, IAsyncDisposable
         }
     }
 
-    /// <summary>The flows at the gateway now.</summary>
+    /// <summary>The flows now: at the gateway (v86 VMs) and of the connection VMs (unkernel).</summary>
     public int FlowCount
     {
         get
         {
             lock (Sync)
             {
-                return _gateway.FlowCount;
+                return TotalFlowCount;
+            }
+        }
+    }
+
+    /// <summary>The unkernel VMs on the network now (ADR 0004 of Os-x86).</summary>
+    public IReadOnlyList<RelayNetworkBackend> ConnectionVms
+    {
+        get
+        {
+            lock (Sync)
+            {
+                return [.. _connectionVms.Values];
             }
         }
     }
@@ -193,7 +227,7 @@ public sealed class UserNetwork : IGatewayHost, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(port);
         lock (Sync)
         {
-            if (_vms.Values.Any(vm => vm.VmId == vmId))
+            if (_vms.Values.Any(vm => vm.VmId == vmId) || _connectionVms.ContainsKey(vmId))
             {
                 throw new InvalidOperationException($"The VM {vmId} is already on the network.");
             }
@@ -208,6 +242,28 @@ public sealed class UserNetwork : IGatewayHost, IAsyncDisposable
             _vms[slot] = attachment;
             _switch.Attach(slot, port);
             return attachment;
+        }
+    }
+
+    /// <summary>
+    /// Gives a VM whose guest leaves at the level of connections (unkernel, ADR 0004 of Os-x86) its
+    /// way out: no slot, no address, no port on the switch (§6: it does not see the v86 VMs); its
+    /// connections go through the user's limits, rules, window, relay and journal.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The VM is already on the network.</exception>
+    public RelayNetworkBackend AttachConnections(Guid vmId, string vmName)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(vmName);
+        lock (Sync)
+        {
+            if (_connectionVms.ContainsKey(vmId) || _vms.Values.Any(vm => vm.VmId == vmId))
+            {
+                throw new InvalidOperationException($"The VM {vmId} is already on the network.");
+            }
+
+            var backend = new RelayNetworkBackend(this, vmId, vmName);
+            _connectionVms[vmId] = backend;
+            return backend;
         }
     }
 
@@ -257,6 +313,25 @@ public sealed class UserNetwork : IGatewayHost, IAsyncDisposable
 
     void IGatewayHost.ReportError(Exception exception) => _hub.ReportError(exception);
 
+    int IGatewayHost.ConnectionFlowCount => ConnectionFlowCount;
+
+    /// <summary>Writes a journal entry (in order, in the background).</summary>
+    internal void WriteJournal(NetworkJournalEntry entry) => _journalQueue.Writer.TryWrite(entry);
+
+    /// <summary>Reports an error of a background task.</summary>
+    internal void ReportBackgroundError(Exception exception) => _hub.ReportError(exception);
+
+    internal void Detach(RelayNetworkBackend backend)
+    {
+        lock (Sync)
+        {
+            if (_connectionVms.TryGetValue(backend.VmId, out RelayNetworkBackend? current) && current == backend)
+            {
+                _connectionVms.Remove(backend.VmId);
+            }
+        }
+    }
+
     internal void Receive(int vmSlot, ReadOnlySpan<byte> frame)
     {
         lock (Sync)
@@ -293,6 +368,11 @@ public sealed class UserNetwork : IGatewayHost, IAsyncDisposable
             lock (Sync)
             {
                 _gateway.Tick();
+                DateTimeOffset now = _hub.Time.GetUtcNow();
+                foreach (RelayNetworkBackend vm in _connectionVms.Values)
+                {
+                    vm.Tick(now);
+                }
             }
         }
         catch (Exception exception)
@@ -323,6 +403,11 @@ public sealed class UserNetwork : IGatewayHost, IAsyncDisposable
         foreach (VmNetworkAttachment vm in Attached)
         {
             Detach(vm);
+        }
+
+        foreach (RelayNetworkBackend vm in ConnectionVms)
+        {
+            await vm.DisposeAsync().ConfigureAwait(false);
         }
 
         _journalQueue.Writer.TryComplete();
