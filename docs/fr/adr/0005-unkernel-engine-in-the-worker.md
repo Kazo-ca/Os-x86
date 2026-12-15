@@ -58,8 +58,11 @@ change un point (§2, voir la décision 4).
    par une erreur non fatale `cpus-limited` et la VM démarre quand même.
 10. **JSPI absent** : le worker répond `jspi-unavailable`, et `Ix86` lève
     `X86ErrorCodes.EngineUnavailable` avec la raison.
-11. **Ni réseau ni écran pour l'instant** : les options de réseau et de clavier sont refusées
-    pour unkernel. Le réseau vient du chantier 4 (ADR 0004), l'écran du chantier 5 (ADR 0002).
+11. **Réseau par connexions, pas encore d'écran** : avec `EngineStartOptions.Network`, le worker
+    donne au noyau le backend `relayBackend` de `unkernel-net.js` (chantier 4, ADR 0004) ;
+    `UnkernelEngine` implémente `IConnectionNetworkEngine` et passe les messages `net-*` tels
+    quels dans les deux sens, et `VmInstance` le branche au réseau de l'usager au démarrage.
+    L'option de clavier reste refusée ; l'écran vient du chantier 5 (ADR 0002).
 12. **Profil livré `alpine-aarch64`** (256 Mio, sans agent, sans console série) et recette
     `images/alpine-aarch64/build-alpine-aarch64.py`. La recette prend `alpine.erofs` de la
     publication d'unkernel, épinglé par taille et SHA-256, et le paque. Kazo n'héberge pas
@@ -69,9 +72,9 @@ change un point (§2, voir la décision 4).
 
 - Le test `guest` `X86ShellUnkernelGuestTests` fait ce que fait un usager. Il télécharge le
   paquet d'une origine locale, démarre la VM et ouvre `x86 shell` (pty, `uname -m` = `aarch64`,
-  Ctrl+C, `exit 5`). Il vérifie aussi l'arrêt après le délai.
-- Le chantier 3 (import d'image) lit le format décrit en 2 et 3. Le chantier 4 branche le réseau
-  sur `UnkernelEngine`. Le chantier 5 ajoute l'écran.
+  Ctrl+C, `exit 5`, un `wget` permis par la fenêtre et un autre refusé, par le relais de test).
+  Il vérifie aussi l'arrêt après le délai.
+- Le chantier 3 (import d'image) lit le format décrit en 2 et 3. Le chantier 5 ajoute l'écran.
 - Une image unkernel ne peut pas utiliser de trames zstd tant qu'unkernel n'a pas de
   décodeur. Sa taille dans l'OPFS est donc sa taille brute.
 

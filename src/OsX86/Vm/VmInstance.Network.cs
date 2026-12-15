@@ -58,7 +58,7 @@ public sealed partial class VmInstance
 
     /// <summary>The start options with the network card, when this VM gets one.</summary>
     private EngineStartOptions WithNetworkCard(EngineStartOptions options) =>
-        _manager.Network is not null && Record.Profile.Kind != Interface.VmKind.Dos && options.Engine == EngineKind.V86 ? options with { Network = true } : options; // unkernel's network: work item 4
+        _manager.Network is not null && Record.Profile.Kind != Interface.VmKind.Dos ? options with { Network = true } : options;
 
     /// <summary>
     /// Plugs the running VM into its user's network and brings the guest's card up. Any failure

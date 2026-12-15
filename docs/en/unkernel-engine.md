@@ -122,8 +122,9 @@ item 3).
   package, or the wasmdroid fork, the only one with the `android` variant) waits for Benoit's
   answer. The `guest` test ran with the npm package `unkernel@0.3.0-261208-e33fa0c` outside the
   repository.
-- No network (work item 4, ADR 0004), no screen (work item 5, ADR 0002), no data disk or image
-  import (work item 3).
+- The network goes through the relay (work item 4, ADR 0004: `net-*` messages,
+  `IConnectionNetworkEngine`). No screen (work item 5, ADR 0002), no data disk or image import
+  (work item 3).
 - No x86-64 bench (box64 or qemu-user) against v86 yet (trial E18).
 
 ## Task list

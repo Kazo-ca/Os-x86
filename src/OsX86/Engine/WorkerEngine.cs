@@ -203,6 +203,12 @@ public abstract class WorkerEngine : IEngine
     /// <summary>Handles a message type the common protocol does not know; <see langword="false"/> when the engine does not know it either.</summary>
     private protected abstract bool OnEngineMessage(WorkerMessage message);
 
+    /// <summary>
+    /// Like <see cref="OnEngineMessage(WorkerMessage)"/>, with the message as the worker posted it,
+    /// for an engine that passes some messages on untouched (unkernel's <c>net-*</c>).
+    /// </summary>
+    private protected virtual bool OnEngineMessage(WorkerMessage message, string json) => OnEngineMessage(message);
+
     /// <summary>Called once when the engine is disposed, after the pending operation and the consoles were ended.</summary>
     private protected virtual void OnDisposed()
     {
@@ -368,7 +374,7 @@ public abstract class WorkerEngine : IEngine
             case WorkerProtocol.Types.Benchmark:
                 break;
             default:
-                if (!OnEngineMessage(message))
+                if (!OnEngineMessage(message, json))
                 {
                     ReportError(EngineErrorCodes.Protocol, $"The worker sent an unknown message type '{message.Type}'.", fatal: false, fromWorker: false);
                 }

@@ -22,7 +22,7 @@ unkernel keeps the guest's TCP/IP stack and asks a "network backend" for every n
 | Piece | Role |
 |---|---|
 | `src/OsX86.Feature/wwwroot/engine/unkernel-net.js` | `relayBackend(post)`: the `NetBackend` given to unkernel's `NetStack` in the worker (`connect`, `lookup`, `udp`, `close`). Writes cut into 256 KiB chunks, `buffered` goes down on each `net-drain`. |
-| `src/OsX86/Engine/IConnectionNetworkEngine.cs` | What a connection-level engine exposes: the `NetworkMessageReceived` event and `PostNetworkMessageAsync`. Work item 2's `UnkernelEngine` will implement it. |
+| `src/OsX86/Engine/IConnectionNetworkEngine.cs` | What a connection-level engine exposes: the `NetworkMessageReceived` event and `PostNetworkMessageAsync`. Work item 2's `UnkernelEngine` implements it. |
 | `src/OsX86/Network/RelayNetworkBridge.cs` | Reads and writes the `net-*` messages (JSON, bytes in base64), keeps the order, applies pause and resume, 256 connections and 1 MiB per message at most; a malformed message is ignored. |
 | `src/OsX86/Network/RelayNetworkBackend.cs` | The C# backend of one VM: `Lookup`, `ConnectAsync` (decision, relay, journal), `RefuseDatagram`, `Tick`, `GuestFlow`. |
 | `UserNetwork.AttachConnections` | Attaches an unkernel VM to the user's network; a VM cannot be attached twice, in either form. |

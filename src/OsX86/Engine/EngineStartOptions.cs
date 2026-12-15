@@ -166,11 +166,6 @@ public sealed record EngineStartOptions
         {
             throw new ArgumentException("An unkernel guest is reached through its terminals, not through scancodes.", nameof(Keyboard));
         }
-
-        if (Network)
-        {
-            throw new ArgumentException("The network of an unkernel guest comes with work item 4 (ADR 0004).", nameof(Network));
-        }
     }
 
     private void ValidateBootFiles()

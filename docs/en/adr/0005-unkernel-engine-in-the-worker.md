@@ -56,8 +56,11 @@ one point of it (§2, see decision 4).
    with a non-fatal `cpus-limited` error and the VM starts anyway.
 10. **No JSPI:** the worker answers `jspi-unavailable`, and `Ix86` throws
     `X86ErrorCodes.EngineUnavailable` with the reason.
-11. **No network and no screen yet:** network and keyboard options are refused for unkernel. The
-    network comes with work item 4 (ADR 0004), the screen with work item 5 (ADR 0002).
+11. **Connection-level network, no screen yet:** with `EngineStartOptions.Network`, the worker
+    gives the kernel the `relayBackend` of `unkernel-net.js` (work item 4, ADR 0004);
+    `UnkernelEngine` implements `IConnectionNetworkEngine` and passes `net-*` messages through
+    untouched both ways, and `VmInstance` plugs it into the user's network at start. The keyboard
+    option stays refused; the screen comes with work item 5 (ADR 0002).
 12. **Built-in profile `alpine-aarch64`** (256 MiB, no agent, no serial console) and recipe
     `images/alpine-aarch64/build-alpine-aarch64.py`. The recipe takes `alpine.erofs` from the
     unkernel release, pinned by size and SHA-256, and packs it. Kazo hosts no image (ADR 0003).
@@ -66,9 +69,9 @@ one point of it (§2, see decision 4).
 
 - The `guest` test `X86ShellUnkernelGuestTests` does what a user does. It downloads the pack from
   a local origin, boots the VM and opens `x86 shell` (pty, `uname -m` = `aarch64`, Ctrl+C,
-  `exit 5`). It also checks the stop after the grace period.
-- Work item 3 (image import) reads the format of 2 and 3. Work item 4 connects the network to
-  `UnkernelEngine`. Work item 5 adds the screen.
+  `exit 5`, one `wget` the window allows and one it refuses, through the test relay). It also
+  checks the stop after the grace period.
+- Work item 3 (image import) reads the format of 2 and 3. Work item 5 adds the screen.
 - An unkernel image cannot use zstd frames until unkernel has a decoder. Its size in the OPFS is
   therefore its raw size.
 

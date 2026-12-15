@@ -5,6 +5,7 @@ using Microsoft.Playwright;
 using OsX86.Engine;
 using OsX86.Feature;
 using OsX86.Interface;
+using OsX86.Network;
 using OsX86.Profiles;
 using OsX86.Storage;
 using OsX86.Tests.Guest;
@@ -34,6 +35,8 @@ namespace OsX86.Tests.Vm;
 public sealed class X86ShellUnkernelGuestTests(ITestOutputHelper output)
 {
     private const string Prompt = "~ ";
+    private const string Allowed = "203.0.113.9";
+    private const string Refused = "203.0.113.10";
     private static readonly TimeSpan Boot = TimeSpan.FromSeconds(180);
     private static readonly TimeSpan Soon = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Grace = TimeSpan.FromSeconds(3);
@@ -76,8 +79,14 @@ public sealed class X86ShellUnkernelGuestTests(ITestOutputHelper output)
 
         var catalog = new ImageCatalog([new KnownImage(manifest.Image, manifest.Version, $"{server.BaseUrl}origin/alpine-aarch64/manifest.json", sha256)]);
         var store = new ImageStore(new PlaywrightStorageWorkerChannel(page, hub));
+        // The network (ADR 0004): the test relay answers in memory and never reaches the Internet;
+        // the window allows the first destination and refuses the second.
+        var relay = new LocalTestRelay().WithHttp(Allowed, 80).WithHttp(Refused, 80);
+        var prompt = new InjectedPermissionPrompt(request => request.Host == Refused ? NetworkPermissionAnswer.DenyOnce : NetworkPermissionAnswer.AllowOnce);
+        var network = new NetworkHub(new InMemoryNetworkStore(), relay, prompt);
         var options = new VmManagerOptions { StopGrace = Grace };
-        await using var manager = new VmManager(new InMemoryVmRegistryStore(), new PlaywrightEngineFactory(page, hub), new StoreBootImageSource(store, catalog), new FixedHostMemory(8L * 1024 * 1024 * 1024), options);
+        await using var manager = new VmManager(new InMemoryVmRegistryStore(), new PlaywrightEngineFactory(page, hub), new StoreBootImageSource(store, catalog), new FixedHostMemory(8L * 1024 * 1024 * 1024), options, network: network);
+        manager.BackgroundError += (_, e) => output.WriteLine($"[background error] {e.Data}");
         var states = new List<(VmState State, TimeSpan At)>();
         long start = Stopwatch.GetTimestamp();
         manager.InstanceStateChanged += (_, e) =>
@@ -118,6 +127,14 @@ public sealed class X86ShellUnkernelGuestTests(ITestOutputHelper output)
             // An aarch64 guest answers on its pty session.
             input.Add("echo arch-$(uname -m)-$((6*7))");
             await terminal.WaitForAsync("arch-aarch64-42", Soon, shell);
+
+            // The guest's connections leave through the relay: allowed, the page comes back; refused, it fails.
+            input.Add($"wget -q -T 20 -O - http://{Allowed}/hello && echo fetch-ok");
+            await terminal.WaitForAsync($"osx86-test-relay {Allowed}:80 /hello", Soon, shell);
+            await terminal.WaitForAsync("fetch-ok", Soon, shell);
+            input.Add($"wget -q -T 20 -O - http://{Refused}/ || echo refused-$?");
+            await terminal.WaitForAsync("refused-", Soon, shell);
+            Assert.DoesNotContain($"osx86-test-relay {Refused}", terminal.Text, StringComparison.Ordinal);
 
             // Ctrl+C interrupts the program in the foreground, the shell stays.
             input.Add("sleep 600");

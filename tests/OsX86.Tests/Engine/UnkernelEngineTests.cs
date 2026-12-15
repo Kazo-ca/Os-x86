@@ -34,7 +34,7 @@ public sealed class UnkernelEngineTests
         Assert.Throws<ArgumentException>(() => (Options with { Unkernel = Options.Unkernel! with { Distro = null } }).Validate());
         Assert.ThrowsAny<ArgumentException>(() => (Options with { Unkernel = Options.Unkernel! with { Cpus = 5 } }).Validate());
         Assert.ThrowsAny<ArgumentException>(() => (Options with { Unkernel = Options.Unkernel! with { Distro = EngineFileSource.Seekable(Payload, 0, 10, 20, 1048576) } }).Validate());
-        Assert.ThrowsAny<ArgumentException>(() => (Options with { Network = true }).Validate());
+        (Options with { Network = true }).Validate(); // the guest's connections leave through net-* messages (ADR 0004)
         Assert.ThrowsAny<ArgumentException>(() => (Options with { KernelPath = "a/b" }).Validate());
         Assert.ThrowsAny<ArgumentException>(() => (Options with { MemoryMiB = 32 }).Validate());
         Assert.ThrowsAny<ArgumentException>(() => new EngineStartOptions { KernelPath = "a/b", InitrdPath = "a/c", Unkernel = Options.Unkernel }.Validate());
@@ -62,6 +62,46 @@ public sealed class UnkernelEngineTests
         Assert.Equal(512, options.GetProperty("memoryMiB").GetInt32());
         Assert.Equal(Payload, options.GetProperty("distro").GetProperty("path").GetString());
         Assert.Equal(4046848, options.GetProperty("distro").GetProperty("size").GetInt64());
+    }
+
+    [Fact]
+    public async Task Start_with_network_asks_the_worker_for_a_card()
+    {
+        var worker = new SimulatedWorkerChannel();
+        await using var engine = new UnkernelEngine(worker);
+        await engine.StartAsync(Options with { Network = true }, None);
+
+        using JsonDocument start = JsonDocument.Parse(worker.Posted[0]);
+        Assert.True(start.RootElement.GetProperty("options").GetProperty("network").GetBoolean());
+        Assert.IsAssignableFrom<IConnectionNetworkEngine>(engine);
+    }
+
+    [Fact]
+    public async Task Network_messages_pass_through_untouched_in_both_directions()
+    {
+        var worker = new SimulatedWorkerChannel();
+        await using var engine = new UnkernelEngine(worker);
+        IConnectionNetworkEngine network = engine;
+        var received = new List<string>();
+        network.NetworkMessageReceived += (_, e) => received.Add(e.Json);
+        var errors = new List<EngineErrorEventArgs>();
+        engine.ErrorReported += (_, e) => errors.Add(e);
+
+        await Assert.ThrowsAsync<EngineStateException>(async () => await network.PostNetworkMessageAsync("{\"type\":\"net-open\",\"id\":1}", None));
+        await engine.StartAsync(Options with { Network = true }, None);
+
+        const string connect = "{\"type\":\"net-connect\",\"id\":1,\"host\":\"example.org\",\"port\":80}";
+        await worker.SendRawAsync(connect);
+        await worker.SendRawAsync("{\"type\":\"net-data\",\"id\":1,\"data\":\"R0VU\"}");
+        Assert.Equal([connect, "{\"type\":\"net-data\",\"id\":1,\"data\":\"R0VU\"}"], received);
+
+        const string open = "{\"type\":\"net-open\",\"id\":1}";
+        await network.PostNetworkMessageAsync(open, None);
+        Assert.Equal(open, worker.Posted[^1]);
+        Assert.Empty(errors);
+
+        await engine.StopAsync(None);
+        await Assert.ThrowsAsync<EngineStateException>(async () => await network.PostNetworkMessageAsync(open, None));
     }
 
     [Fact]

@@ -36,6 +36,9 @@ internal sealed class UnkernelStartCommandOptions
     /// <summary>Added to the bundled kernel command line.</summary>
     public string? CmdlineAppend { get; init; }
 
+    /// <summary>Whether the guest gets a network card whose connections leave through <c>net-*</c> messages (ADR 0004).</summary>
+    public bool Network { get; init; }
+
     /// <summary>Builds the command options from the public options (already validated).</summary>
     public static UnkernelStartCommandOptions From(EngineStartOptions options)
     {
@@ -50,6 +53,7 @@ internal sealed class UnkernelStartCommandOptions
                 ?? throw new ArgumentException("The options of an unkernel engine have no distribution image.", nameof(options)),
             Gpu = unkernel.Gpu,
             CmdlineAppend = unkernel.KernelCommandLineAppend,
+            Network = options.Network,
         };
     }
 }

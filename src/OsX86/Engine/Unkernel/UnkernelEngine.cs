@@ -8,10 +8,15 @@ namespace OsX86.Engine.Unkernel;
 /// <c>wwwroot/engine/unkernel-worker.js</c>, which runs the vendored Linux kernel compiled to
 /// WebAssembly with its aarch64 JIT, on a read-only distribution image of the OPFS. The kernel
 /// console is the serial port <see cref="ConsoleId.Serial0"/>; logins are terminal sessions
-/// (<see cref="IPtyEngine"/>). unkernel cannot pause a guest (<see cref="SupportsPause"/>).
+/// (<see cref="IPtyEngine"/>). unkernel cannot pause a guest (<see cref="SupportsPause"/>). Started
+/// with <see cref="EngineStartOptions.Network"/>, the guest's connections leave through
+/// <c>net-*</c> messages (<see cref="IConnectionNetworkEngine"/>, ADR 0004).
 /// </summary>
-public sealed class UnkernelEngine : WorkerEngine, IPtyEngine
+public sealed class UnkernelEngine : WorkerEngine, IPtyEngine, IConnectionNetworkEngine
 {
+    /// <summary>The prefix of the network messages, passed on untouched in both directions.</summary>
+    private const string NetworkMessagePrefix = "net-";
+
     /// <summary>The version of the vendored unkernel (<c>wwwroot/unkernel/VENDOR.json</c>): images of another major version are refused (decision 169).</summary>
     public const string UnkernelVersion = "0.3.0";
 
@@ -27,6 +32,17 @@ public sealed class UnkernelEngine : WorkerEngine, IPtyEngine
 
     /// <inheritdoc />
     public override bool SupportsPause => false;
+
+    /// <inheritdoc />
+    public event EventHandler<NetworkMessageEventArgs>? NetworkMessageReceived;
+
+    /// <inheritdoc />
+    public async ValueTask PostNetworkMessageAsync(string json, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(json);
+        EnsureState("use the network", EngineState.Running);
+        await Channel.PostAsync(json, cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>How many terminal sessions are open (for tests and diagnostics).</summary>
     public int OpenPtyCount => _ptys.Count;
@@ -61,6 +77,18 @@ public sealed class UnkernelEngine : WorkerEngine, IPtyEngine
         options.Engine == EngineKind.Unkernel
             ? UnkernelProtocol.Start(options)
             : throw new ArgumentException($"The unkernel engine cannot start options of the {EngineNames.Of(options.Engine)} engine.", nameof(options));
+
+    /// <inheritdoc />
+    private protected override bool OnEngineMessage(WorkerMessage message, string json)
+    {
+        if (message.Type.StartsWith(NetworkMessagePrefix, StringComparison.Ordinal))
+        {
+            NetworkMessageReceived?.Invoke(this, new NetworkMessageEventArgs(json));
+            return true;
+        }
+
+        return OnEngineMessage(message);
+    }
 
     /// <inheritdoc />
     private protected override bool OnEngineMessage(WorkerMessage message)

@@ -12,7 +12,8 @@
 // (unkernel-host.js passes them through). "init" comes from the host module as an object.
 //
 //   host -> worker
-//     {type:"start", options:{variant:"default"|"android", cpus, memoryMiB, distro:source, gpu, cmdlineAppend?}}
+//     {type:"start", options:{variant:"default"|"android", cpus, memoryMiB, distro:source, gpu, cmdlineAppend?, network}}
+//         network: the guest gets a card whose connections leave as net-* messages (unkernel-net.js, ADR 0004)
 //         source = {path, offset, size}: uncompressed bytes of an OPFS file (the image payload)
 //     {type:"stop"} {type:"query-state"}
 //     {type:"write", channel:"serial0", data:<base64>}            the kernel console (hvc0 in the guest)
@@ -21,6 +22,7 @@
 //     {type:"pty-kill", pty}                                     SIGHUP to the program
 //     {type:"pty-close", pty}                                    hang the session up
 //     {type:"pause"} {type:"resume"}                             refused: unkernel cannot pause
+//     {type:"net-..."}                                           answers of the relay, to unkernel-net.js
 //   worker -> host
 //     {type:"ready"}                                   the SDK is loaded, the worker accepts commands
 //     {type:"state", state, reason?}                   stopped | starting | running | stopping
@@ -28,11 +30,14 @@
 //     {type:"console", channel:"serial0", data}        what the kernel console printed
 //     {type:"pty-opened", pty}
 //     {type:"pty-output", pty, data:<base64>}
+//     {type:"net-..."}                                 the guest's lookups and connections (unkernel-net.js)
 //     {type:"pty-exit", pty, exitCode|null, code?, message?}   code: the session failed (pty-failed)
 //
 // Error codes: invalid-state, opfs-unavailable, image-not-found, image-read-failed, image-corrupt,
 // jspi-unavailable, unkernel-load-failed, unkernel-boot-failed, cpus-limited (not fatal),
 // pty-failed, protocol, worker-error (set by the host).
+
+import { relayBackend } from "./unkernel-net.js";
 
 const STATES = { stopped: "stopped", starting: "starting", running: "running", stopping: "stopping" };
 const MEMORY_MIB = { min: 64, max: 4096 };
@@ -51,6 +56,7 @@ let generation = 0; // incremented by every start and stop, to drop stale callba
 let consoleChunks = [];
 let consoleTimer = null;
 const ptys = new Map(); // id -> Pty of the SDK
+let net = null; // the relay backend of the running guest, when it has a network
 
 function send(message) {
   postMessage(JSON.stringify(message));
@@ -206,7 +212,7 @@ function checkStartOptions(options) {
   if (append !== null && /[\r\n]/.test(append)) {
     throw new EngineError("protocol", "cmdlineAppend must be one line");
   }
-  return { variant, cpus, memoryMiB, append, gpu: !!options.gpu };
+  return { variant, cpus, memoryMiB, append, gpu: !!options.gpu, network: !!options.network };
 }
 
 async function start(options) {
@@ -226,6 +232,7 @@ async function start(options) {
     return;
   }
   const myGeneration = ++generation;
+  let relay = null; // this start's network, closed if the start fails or is overtaken
   setState(STATES.starting);
   try {
     const support = await sdk.checkSupport();
@@ -233,16 +240,20 @@ async function start(options) {
       throw new EngineError("jspi-unavailable", support.problems && support.problems.length ? support.problems.join("; ") : "this browser has no JavaScript Promise Integration");
     }
     const distro = await distroDisk(options.distro);
+    relay = checked.network ? relayBackend((message) => send(message)) : null;
+    net = relay;
     const created = await sdk.createKernel({
       kernel: kernels[checked.variant],
       distro,
       memoryMiB: checked.memoryMiB,
       cpus: checked.cpus,
       cmdline: checked.append || undefined,
+      net: relay ? relay.backend : undefined,
       log: () => {}, // the SDK's own diagnostics stay out of the guest console
     });
     if (myGeneration !== generation) {
       await created.stop({ reason: "stopped during start" }).catch(() => {});
+      closeNet(relay);
       return;
     }
     vm = created;
@@ -261,6 +272,7 @@ async function start(options) {
     }
     setState(STATES.running);
   } catch (error) {
+    closeNet(relay);
     if (myGeneration !== generation) {
       return;
     }
@@ -277,9 +289,25 @@ function onExited(myGeneration, result) {
   }
   flushConsole();
   endAllPtys();
+  closeNet(net);
   vm = null;
   generation++;
   setState(STATES.stopped, result && result.reason ? String(result.reason) : "guest-exited");
+}
+
+// Closes a guest's network: its open connections end, later ones fail with ENETDOWN.
+function closeNet(relay) {
+  if (!relay) {
+    return;
+  }
+  if (net === relay) {
+    net = null;
+  }
+  try {
+    relay.backend.close();
+  } catch {
+    // already closed
+  }
 }
 
 async function stop() {
@@ -291,6 +319,7 @@ async function stop() {
   generation++;
   setState(STATES.stopping);
   endAllPtys();
+  const relay = net;
   vm = null;
   if (running) {
     try {
@@ -299,6 +328,7 @@ async function stop() {
       fail("worker-error", `the kernel did not stop cleanly: ${errorText(error)}`, false);
     }
   }
+  closeNet(relay);
   flushConsole();
   setState(STATES.stopped, "stopped");
 }
@@ -529,6 +559,13 @@ onmessage = async (event) => {
       case "detach-canvas":
         break; // the screen of an unkernel guest comes with work item 5
       default:
+        if (message.type.startsWith("net-")) {
+          // An answer for a guest that is gone (or never had a network) is dropped.
+          if (net) {
+            net.receive(message);
+          }
+          break;
+        }
         fail("protocol", `unknown message type ${message.type}`, false);
     }
   } catch (error) {

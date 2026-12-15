@@ -646,6 +646,11 @@ public sealed partial class VmInstance
                 {
                     _hasAgent = false; // FreeDOS runs no agent (212 A), nor an unkernel guest (ADR 0005): no connection to wait for
                 }
+
+                if (options.Engine == EngineKind.Unkernel)
+                {
+                    await ConnectNetworkAsync(engine, cancellationToken).ConfigureAwait(false); // its connections go through the relay (ADR 0004)
+                }
             }
             else
             {

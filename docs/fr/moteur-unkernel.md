@@ -123,8 +123,8 @@ pas (ADR 0003) : l'usager la construit et l'apporte (import au chantier 3).
 - **SDK et noyaux pas encore vendorisés** dans `wwwroot/unkernel/` : leur source (paquet npm
   officiel ou fork de wasmdroid, qui seul a la variante `android`) attend la réponse de Benoit.
   Le test `guest` a tourné avec le paquet npm `unkernel@0.3.0-261208-e33fa0c` hors du dépôt.
-- Ni réseau (chantier 4, ADR 0004), ni écran (chantier 5, ADR 0002), ni disque de données ou
-  import d'image (chantier 3).
+- Le réseau passe par le relais (chantier 4, ADR 0004 : messages `net-*`, `IConnectionNetworkEngine`).
+  Ni écran (chantier 5, ADR 0002), ni disque de données ou import d'image (chantier 3).
 - Pas encore de banc x86-64 (box64 ou qemu-user) face à v86 (essai E18).
 
 ## Liste des tâches
