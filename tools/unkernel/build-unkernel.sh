@@ -3,7 +3,7 @@
 # answer Q1 = A): the wasmdroid fork of unkernel, pinned below, gives both kernel variants.
 #
 # Outputs, in OUT (default: build/unkernel under the repository root, gitignored):
-#   web.mjs        the MIT SDK, browser entry (pnpm build of the fork)
+#   web.mjs, _chunks/*.mjs   the MIT SDK: browser entry and the chunks it imports (pnpm build)
 #   default.wasm   the bundle of the default kernel (UP kernel, SMP patch, base initramfs, data disk template)
 #   android.wasm   the same with arch/wasm/configs/android.config (binder, SELinux, ...)
 #   virgl.mjs, virgl.wasm   the guest GL renderer (virglrenderer built with emscripten)
@@ -122,7 +122,13 @@ UNKERNEL_VK=/nonexistent pnpm build
 say "outputs in $out"
 rm -rf "$out.tmp"
 mkdir -p "$out.tmp"
-cp dist/web.mjs "$out.tmp/web.mjs"
+# web.mjs and the chunks it imports (dist/_chunks/core.mjs, ...), not the Node ones.
+node "$root/tools/unkernel/web-closure.mjs" dist >"$out.tmp.list"
+while IFS= read -r file; do
+	mkdir -p "$out.tmp/$(dirname "$file")"
+	cp "dist/$file" "$out.tmp/$file"
+done <"$out.tmp.list"
+rm -f "$out.tmp.list"
 cp vendor/build/bundle/unkernel.wasm "$out.tmp/default.wasm"
 cp vendor/build-android/bundle/unkernel.wasm "$out.tmp/android.wasm"
 cp vendor/build/gl-wasm/virgl.mjs vendor/build/gl-wasm/virgl.wasm "$out.tmp/"

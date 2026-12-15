@@ -4,8 +4,8 @@
 //   node tools/unkernel/describe-build.mjs OUT SRC URL BRANCH
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join, sep } from "node:path";
 
 const [out, src, url, branch] = process.argv.slice(2);
 if (!out || !src || !url || !branch) {
@@ -19,9 +19,12 @@ const buildScript = readFileSync(join(src, "kernel", "build.sh"), "utf8");
 const pin = (name) => (buildScript.match(new RegExp(`^${name}=(\\S+)`, "m")) || [])[1] || null;
 const pkg = JSON.parse(readFileSync(join(src, "package.json"), "utf8"));
 
+// Every file under OUT, by its path relative to OUT with / separators (_chunks/core.mjs).
 const files = {};
-for (const name of readdirSync(out).sort()) {
-  files[name] = sha256(join(out, name));
+for (const name of readdirSync(out, { recursive: true }).map(String).sort()) {
+  if (statSync(join(out, name)).isFile()) {
+    files[name.split(sep).join("/")] = sha256(join(out, name));
+  }
 }
 
 const description = {

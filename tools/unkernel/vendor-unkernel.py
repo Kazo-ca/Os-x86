@@ -28,7 +28,9 @@ WWWROOT = ROOT / "src" / "OsX86.Feature" / "wwwroot"
 TARGET = WWWROOT / "unkernel"
 
 # What the engine loads (unkernel-host.js and unkernel-worker.js), and the notices that go with it.
+# The SDK's chunks (_chunks/*.mjs, the modules web.mjs imports) come in addition, as the build lists them.
 ENGINE_FILES = ["web.mjs", "default.wasm", "android.wasm", "virgl.mjs", "virgl.wasm"]
+CHUNKS = "_chunks/"
 NOTICE_FILES = ["LICENSE", "LICENSE-MIT", "THIRD-PARTY.md"]
 VENDOR = "VENDOR.json"
 LICENSE = "MIT AND GPL-2.0-only"
@@ -67,7 +69,9 @@ def vendor(build: Path) -> None:
     built = description.get("files")
     if not isinstance(built, dict):
         fail("build.json has no files")
-    for name in ENGINE_FILES + NOTICE_FILES:
+    chunks = sorted(name for name in built if isinstance(name, str) and name.startswith(CHUNKS) and name.endswith(".mjs") and "/" not in name[len(CHUNKS):])
+    names = ENGINE_FILES + NOTICE_FILES + chunks
+    for name in names:
         path = build / name
         if not path.is_file():
             fail(f"the build has no {name}")
@@ -82,7 +86,7 @@ def vendor(build: Path) -> None:
         "version": description.get("version"),
         "license": LICENSE,
         "licenses": {
-            "web.mjs": "MIT (LICENSE-MIT): the SDK",
+            "web.mjs, _chunks/*.mjs": "MIT (LICENSE-MIT): the SDK",
             "default.wasm, android.wasm": "GPL-2.0-only (LICENSE): Linux 7.3 with unkernel's patches and kwemu (GPL-2.0-or-later), BusyBox in the base initramfs (GPL-2.0); THIRD-PARTY.md",
             "virgl.mjs, virgl.wasm": "GPL-2.0-or-later as a whole (unkernel's glue), virglrenderer, Emscripten and musl parts MIT; THIRD-PARTY.md",
         },
@@ -96,14 +100,15 @@ def vendor(build: Path) -> None:
         },
         "variants": description.get("variants"),
         "toolchain": description.get("toolchain"),
-        "files": {name: built[name] for name in sorted(ENGINE_FILES + NOTICE_FILES)},
+        "files": {name: built[name] for name in sorted(names)},
     }
 
     staging = TARGET.with_name("unkernel.tmp")
     if staging.exists():
         shutil.rmtree(staging)
     staging.mkdir(parents=True)
-    for name in ENGINE_FILES + NOTICE_FILES:
+    for name in names:
+        (staging / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(build / name, staging / name)
     (staging / VENDOR).write_text(json.dumps(vendor_json, indent=2) + "\n", encoding="utf-8")
     if TARGET.exists():
@@ -120,9 +125,13 @@ def check() -> None:
     if description.get("license") != LICENSE:
         fail(f"VENDOR.json does not say {LICENSE}")
     files = description.get("files")
-    if not isinstance(files, dict) or sorted(files) != sorted(ENGINE_FILES + NOTICE_FILES):
-        fail("VENDOR.json does not list exactly the engine files and the notices")
-    present = sorted(path.name for path in TARGET.iterdir())
+    if not isinstance(files, dict):
+        fail("VENDOR.json has no files")
+    expected = set(ENGINE_FILES + NOTICE_FILES)
+    extra = {name for name in files if name not in expected}
+    if not expected.issubset(files) or any(not (name.startswith(CHUNKS) and name.endswith(".mjs")) for name in extra):
+        fail("VENDOR.json lists other files than the engine files, the SDK's chunks and the notices")
+    present = sorted(path.relative_to(TARGET).as_posix() for path in TARGET.rglob("*") if path.is_file())
     if present != sorted(list(files) + [VENDOR]):
         fail(f"wwwroot/unkernel holds {present}, not what VENDOR.json lists")
     for name, expected in files.items():
