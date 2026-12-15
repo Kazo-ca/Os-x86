@@ -93,6 +93,7 @@ internal static class X86Runtime
         return new X86CommandServices(manager, KazoX86Files.Instance)
         {
             StorageTree = host?.Store is { } images ? new ImageStoreTree(images) : null,
+            Images = host?.Store,
         };
     }
 }
@@ -107,4 +108,7 @@ internal sealed record X86CommandServices(VmManager Manager, IX86Files Files)
 
     /// <summary>The <c>osx86/</c> tree in the OPFS, or <see langword="null"/> on a host without storage.</summary>
     public IFeatureStorageTree? StorageTree { get; init; }
+
+    /// <summary>The image repository, where imports write (ADR 0003), or <see langword="null"/> on a host without storage.</summary>
+    public ImageStore? Images { get; init; }
 }

@@ -50,6 +50,9 @@ public static class StorageErrorCodes
 
     /// <summary>The operation was abandoned because the store was disposed.</summary>
     public const string Disposed = "disposed";
+
+    /// <summary>An imported file is not an image pack (ADR 0003): not a zip, a compressed or encrypted entry, no manifest, an entry missing or of the wrong size.</summary>
+    public const string PackInvalid = "pack-invalid";
 }
 
 /// <summary>An error of the storage layer, with the code of <see cref="StorageErrorCodes"/> that names it.</summary>

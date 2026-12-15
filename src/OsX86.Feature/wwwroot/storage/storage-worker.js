@@ -22,6 +22,13 @@
 //     {type:"read-manifest", id, image, version}                    -> manifest
 //     {type:"verify", id, image, version, manifest}                 -> progress*, verified
 //     {type:"list-layers", id, set}                                 -> layers (work item 6a)
+//     {type:"create-data-disk", id, set, size, metadata}            -> disk {bytes, created} (Kazo Droid 3)
+//     {command:"<json>", file:File} with the commands that read a pack the user brought (ADR 0003):
+//       {type:"read-pack", id}                                      -> manifest | error pack-invalid
+//       {type:"import", id, image, version, user?, manifest, metadata}
+//                                                                   -> progress*, done | error
+//     `user` (32 hex digits) on read-state, read-manifest, delete, list, verify and import names a
+//     personal repository, osx86/users/<user>/images/; without it the shared osx86/images/.
 //     {type:"delete-layers", id, set}                               -> done | error locked
 //   worker -> host
 //     {type:"ready", opfs, locks}                                   posted once at startup
@@ -31,13 +38,14 @@
 //     {type:"done", id, bytesOnDisk}
 //     {type:"images", id, images:[{image, version, size, bytesOnDisk, complete, format, engine}], repositoryBytes}
 //     {type:"estimate", id, usage, quota, repositoryBytes}
+//     {type:"disk", id, bytes, created}
 //     {type:"verified", id, chunksTotal, bad:[i...]}
 //     {type:"layers", id, layers:[{disk, bytes, inUse, metadata}]}  bytes null while an engine holds the layer
 //     {type:"error", id?, code, message}                            without id: the worker itself failed
 //
 // Error codes: opfs-unavailable, manifest-fetch-failed, manifest-integrity, manifest-invalid,
 // chunk-integrity, network, http, write-failed, quota-exceeded, locked, not-found, cancelled,
-// protocol, worker-error.
+// protocol, worker-error, pack-invalid.
 //
 // OPFS layout (StorageLayout.cs is the reference): osx86/images/<image>/<version>/ holds
 // manifest.json (the published manifest), image.bin (the chunks concatenated), download.json
@@ -55,6 +63,7 @@
 
 const ROOT = "osx86";
 const IMAGES = "images";
+const USERS = "users";
 const MANIFEST_FILE = "manifest.json";
 const PAYLOAD_FILE = "image.bin";
 const STATE_FILES = ["download.json", "download.1.json"];
@@ -191,11 +200,30 @@ async function getDirectory(parts, create) {
   return directory;
 }
 
-const imagesDirectory = (create) => getDirectory([ROOT, IMAGES], create);
+/**
+ * The path of a repository (ADR 0003 §3): the shared one, osx86/images, or the personal one of a
+ * user, osx86/users/<user>/images (decision 128: the image stays in the user's rights). `user` is
+ * absent for the shared repository, else the 32 hexadecimal digits of the user's stable identifier.
+ */
+function repositoryParts(user) {
+  if (user === undefined || user === null) {
+    return [ROOT, IMAGES];
+  }
+  checkUser(user);
+  return [ROOT, USERS, user, IMAGES];
+}
 
-async function imageDirectory(image, version, create) {
+function checkUser(user) {
+  if (typeof user !== "string" || !/^[0-9a-f]{32}$/.test(user) || /^0{32}$/.test(user)) {
+    throw new StorageError("protocol", "invalid user identifier");
+  }
+}
+
+const imagesDirectory = (create, user) => getDirectory(repositoryParts(user), create);
+
+async function imageDirectory(image, version, create, user) {
   checkNames(image, version);
-  return getDirectory([ROOT, IMAGES, image, version], create);
+  return getDirectory([...repositoryParts(user), image, version], create);
 }
 
 /** The text of a small file, or null when it does not exist (or is being removed or written by someone else). */
@@ -358,8 +386,9 @@ function locksAvailable() {
   return !!(self.navigator && navigator.locks && typeof navigator.locks.request === "function");
 }
 
-function withImageLock(image, version, action) {
-  return withNamedLock(`osx86:image:${image}@${version}`, `${image} ${version}: another operation holds the lock`, action);
+function withImageLock(image, version, action, user) {
+  const owner = user ? `${user}/` : ""; // a personal image has its own lock: two users may import the same name
+  return withNamedLock(`osx86:image:${owner}${image}@${version}`, `${image} ${version}: another operation holds the lock`, action);
 }
 
 async function withNamedLock(name, lockedMessage, action) {
@@ -452,6 +481,53 @@ async function deleteLayers(set) {
       }
       throw opfsError(error, set);
     }
+  });
+}
+
+// --- data disk of a VM (Kazo Droid work item 3) ---------------------------------------------------
+// osx86/layers/<set>/data.layer: the writable disk of an unkernel VM (Android's /data), next to the
+// write layers of the same VM so that deleting the VM deletes it (delete-layers) and list-layers
+// counts it. Its metadata says kind "disk". Created empty at its full size (the OPFS keeps a
+// truncated file sparse in practice, but the quota counts its size: the C# side checks it first);
+// an existing disk is never touched, so creating it is idempotent and keeps the user's data.
+
+const DATA_DISK = "data";
+const MAX_DATA_DISK_BYTES = 64 * 1024 * 1024 * 1024;
+
+async function createDataDisk(command) {
+  checkLayerSet(command.set);
+  if (!Number.isSafeInteger(command.size) || command.size < 1024 * 1024 || command.size > MAX_DATA_DISK_BYTES || command.size % 512 !== 0) {
+    throw new StorageError("protocol", "a data disk is 1 MiB to 64 GiB, a multiple of 512 bytes");
+  }
+  if (typeof command.metadata !== "string" || command.metadata.length > MAX_TEXT_BYTES) {
+    throw new StorageError("protocol", "create-data-disk needs a metadata text");
+  }
+  const name = DATA_DISK + LAYER_EXTENSION;
+  return withNamedLock(layerLockName(command.set), `${command.set}: a running engine writes these layers`, async () => {
+    const directory = await getDirectory([ROOT, LAYERS, command.set], true);
+    try {
+      const existing = await directory.getFileHandle(name);
+      return { bytes: (await existing.getFile()).size, created: false };
+    } catch (error) {
+      if (!error || error.name !== "NotFoundError") {
+        throw opfsError(error, name);
+      }
+    }
+    let succeeded = false;
+    try {
+      await withSyncHandle(directory, name, true, async (handle) => {
+        handle.truncate(command.size);
+        handle.flush();
+      });
+      await writeText(directory, name + LAYER_METADATA_SUFFIX, command.metadata);
+      succeeded = true;
+    } finally {
+      if (!succeeded) {
+        await directory.removeEntry(name).catch(() => {});
+        await directory.removeEntry(name + LAYER_METADATA_SUFFIX).catch(() => {});
+      }
+    }
+    return { bytes: command.size, created: true };
   });
 }
 
@@ -583,10 +659,10 @@ async function readStoredState(directory) {
   return best;
 }
 
-async function readState(id, image, version) {
+async function readState(id, image, version, user) {
   let directory;
   try {
-    directory = await imageDirectory(image, version, false);
+    directory = await imageDirectory(image, version, false, user);
   } catch (error) {
     if (error.code === "not-found") {
       send({ type: "state", id, state: null });
@@ -968,12 +1044,12 @@ async function download(id, command) {
 
 // --- repository ------------------------------------------------------------------------------------
 
-async function listImages() {
+async function listImages(user) {
   const images = [];
   let repositoryBytes = 0;
   let root;
   try {
-    root = await imagesDirectory(false);
+    root = await imagesDirectory(false, user);
   } catch (error) {
     if (error.code === "not-found") {
       return { images, repositoryBytes };
@@ -1020,29 +1096,428 @@ async function describeImage(image, version, directory) {
   }
 }
 
-async function deleteImage(image, version) {
+async function deleteImage(image, version, user) {
   checkNames(image, version);
-  await withImageLock(image, version, async () => {
-    let root;
-    let imageHandle;
-    try {
-      root = await imagesDirectory(false);
-      imageHandle = await root.getDirectoryHandle(image);
-      await imageHandle.removeEntry(version, { recursive: true });
-    } catch (error) {
-      if (error && (error.name === "NotFoundError" || error.code === "not-found")) {
-        return;
-      }
-      throw opfsError(error, `${image}/${version}`);
+  await withImageLock(image, version, () => removeVersion(image, version, user), user);
+}
+
+/** Removes one version directory, then its image directory when it became empty. The caller holds the lock. */
+async function removeVersion(image, version, user) {
+  let root;
+  let imageHandle;
+  try {
+    root = await imagesDirectory(false, user);
+    imageHandle = await root.getDirectoryHandle(image);
+    await imageHandle.removeEntry(version, { recursive: true });
+  } catch (error) {
+    if (error && (error.name === "NotFoundError" || error.code === "not-found")) {
+      return;
     }
-    try {
-      await root.removeEntry(image); // not recursive: fails harmlessly when another version appeared meanwhile
-    } catch (error) {
-      if (!isGone(error)) {
-        throw opfsError(error, image);
+    throw opfsError(error, `${image}/${version}`);
+  }
+  try {
+    await root.removeEntry(image); // not recursive: fails harmlessly when another version appeared meanwhile
+  } catch (error) {
+    if (!isGone(error)) {
+      throw opfsError(error, image);
+    }
+  }
+}
+
+// --- import of an image pack the user brings (ADR 0003) -------------------------------------------
+// A .x86pack is a zip without compression (method 0, "stored") holding manifest.json (format 1, the
+// manifest of a download) and the chunks chunk-00000.bin, chunk-00001.bin, ... of the image: the
+// directory an image recipe publishes, zipped as it is. Other entries (licences, sources) are
+// ignored. Zip64 is read, so a pack may pass 4 GiB. The worker reads the File in slices: one chunk
+// in memory at a time. "read-pack" answers the manifest text, which the C# side validates before
+// anything is written (decision 169); "import" copies the chunks, each one hashed and compared to
+// the manifest, into the version directory, and erases that directory on any failure or
+// cancellation (no resume: the file is local, starting again is quick).
+
+const PACK_MANIFEST = "manifest.json";
+const PACK_MAX_ENTRIES = MAX_CHUNKS + 1024;
+const PACK_MAX_DIRECTORY_BYTES = 64 * 1024 * 1024;
+const ZIP_EOCD = 0x06054b50;
+const ZIP64_LOCATOR = 0x07064b50;
+const ZIP64_EOCD = 0x06064b50;
+const ZIP_CENTRAL = 0x02014b50;
+const ZIP_LOCAL = 0x04034b50;
+const ZIP_EOCD_MAX_SEARCH = 22 + 65535;
+
+const packError = (message) => new StorageError("pack-invalid", `the file is not an image pack: ${message}`);
+
+function checkPackFile(file) {
+  if (typeof Blob === "undefined" || !(file instanceof Blob)) {
+    throw new StorageError("protocol", "read-pack and import need the File the user chose");
+  }
+}
+
+/** Reads `length` bytes of the file at `offset`; a file that changed or vanished since it was chosen is reported as such. */
+async function readSlice(file, offset, length) {
+  if (offset < 0 || length < 0 || offset + length > file.size) {
+    throw packError(`a range (${offset}, ${length} bytes) goes past the end of the file (${file.size} bytes)`);
+  }
+  try {
+    return new Uint8Array(await file.slice(offset, offset + length).arrayBuffer());
+  } catch (error) {
+    throw new StorageError("pack-invalid", `the file can no longer be read (moved, changed or removed since it was chosen): ${error && error.message ? error.message : error}`);
+  }
+}
+
+function view(bytes) {
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+}
+
+/** A 64-bit little-endian field as a safe integer; anything past 2^53 is refused. */
+function uint64(dataView, at) {
+  const value = dataView.getBigUint64(at, true);
+  if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw packError("a zip64 field is too large");
+  }
+  return Number(value);
+}
+
+/** Where the central directory is and how many entries it has: the end record, or its zip64 form. */
+async function readEndOfDirectory(file) {
+  if (file.size < 22) {
+    throw packError("too short to be a zip");
+  }
+  const tailLength = Math.min(file.size, ZIP_EOCD_MAX_SEARCH);
+  const tailOffset = file.size - tailLength;
+  const tail = await readSlice(file, tailOffset, tailLength);
+  const tailView = view(tail);
+  let at = -1;
+  for (let index = tail.length - 22; index >= 0; index--) {
+    if (tailView.getUint32(index, true) === ZIP_EOCD && index + 22 + tailView.getUint16(index + 20, true) === tail.length) {
+      at = index;
+      break;
+    }
+  }
+  if (at < 0) {
+    throw packError("no end of central directory (not a zip)");
+  }
+  if (tailView.getUint16(at + 4, true) !== 0 || tailView.getUint16(at + 6, true) !== 0) {
+    throw packError("a zip split over several files");
+  }
+  let entries = tailView.getUint16(at + 10, true);
+  let directorySize = tailView.getUint32(at + 12, true);
+  let directoryOffset = tailView.getUint32(at + 16, true);
+  if (entries === 0xffff || directorySize === 0xffffffff || directoryOffset === 0xffffffff) {
+    const locatorAt = at - 20;
+    if (locatorAt < 0 || tailView.getUint32(locatorAt, true) !== ZIP64_LOCATOR) {
+      throw packError("a zip64 end record is announced but missing");
+    }
+    const recordOffset = uint64(tailView, locatorAt + 8);
+    const record = view(await readSlice(file, recordOffset, 56));
+    if (record.getUint32(0, true) !== ZIP64_EOCD) {
+      throw packError("the zip64 end record is damaged");
+    }
+    entries = uint64(record, 32);
+    directorySize = uint64(record, 40);
+    directoryOffset = uint64(record, 48);
+  }
+  if (entries > PACK_MAX_ENTRIES || directorySize > PACK_MAX_DIRECTORY_BYTES) {
+    throw packError(`a central directory of ${entries} entries and ${directorySize} bytes, more than accepted`);
+  }
+  return { entries, directorySize, directoryOffset };
+}
+
+/** The sizes and local offsets a zip64 extra field replaces, in the order of the specification. */
+function readZip64Extra(directoryView, extraAt, extraLength, entry) {
+  let at = extraAt;
+  const end = extraAt + extraLength;
+  while (at + 4 <= end) {
+    const id = directoryView.getUint16(at, true);
+    const length = directoryView.getUint16(at + 2, true);
+    if (at + 4 + length > end) {
+      throw packError("a damaged extra field");
+    }
+    if (id === 0x0001) {
+      let field = at + 4;
+      for (const key of ["size", "compressedSize", "localOffset"]) {
+        if (entry[key] === 0xffffffff) {
+          if (field + 8 > at + 4 + length) {
+            throw packError("a zip64 field is missing");
+          }
+          entry[key] = uint64(directoryView, field);
+          field += 8;
+        }
       }
     }
-  });
+    at += 4 + length;
+  }
+}
+
+/**
+ * The entries of a pack, by name: size and local header offset, each one checked to be stored
+ * without compression or encryption and to lie inside the file.
+ */
+async function readPackDirectory(file) {
+  checkPackFile(file);
+  const { entries, directorySize, directoryOffset } = await readEndOfDirectory(file);
+  const directory = await readSlice(file, directoryOffset, directorySize);
+  const directoryView = view(directory);
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const byName = new Map();
+  let at = 0;
+  for (let index = 0; index < entries; index++) {
+    if (at + 46 > directory.length || directoryView.getUint32(at, true) !== ZIP_CENTRAL) {
+      throw packError("the central directory is damaged");
+    }
+    const flags = directoryView.getUint16(at + 8, true);
+    const method = directoryView.getUint16(at + 10, true);
+    const entry = {
+      crc32: directoryView.getUint32(at + 16, true),
+      compressedSize: directoryView.getUint32(at + 20, true),
+      size: directoryView.getUint32(at + 24, true),
+      localOffset: directoryView.getUint32(at + 42, true),
+    };
+    const nameLength = directoryView.getUint16(at + 28, true);
+    const extraLength = directoryView.getUint16(at + 30, true);
+    const commentLength = directoryView.getUint16(at + 32, true);
+    const nameAt = at + 46;
+    if (nameAt + nameLength + extraLength + commentLength > directory.length) {
+      throw packError("the central directory is damaged");
+    }
+    let name;
+    try {
+      name = decoder.decode(directory.subarray(nameAt, nameAt + nameLength));
+    } catch (error) {
+      throw packError("an entry name is not UTF-8");
+    }
+    readZip64Extra(directoryView, nameAt + nameLength, extraLength, entry);
+    at = nameAt + nameLength + extraLength + commentLength;
+    if (name.endsWith("/")) {
+      continue; // a directory entry
+    }
+    if (flags & 0x0001) {
+      throw packError(`${name} is encrypted`);
+    }
+    if (method !== 0 || entry.compressedSize !== entry.size) {
+      throw packError(`${name} is compressed; a pack stores its entries without compression (zip -0)`);
+    }
+    if (entry.localOffset + 30 + entry.size > file.size) {
+      throw packError(`${name} goes past the end of the file`);
+    }
+    if (byName.has(name)) {
+      throw packError(`${name} appears twice`);
+    }
+    byName.set(name, entry);
+  }
+  return byName;
+}
+
+/** Where the bytes of an entry start: after its local header, whose name and extra lengths may differ from the central ones. */
+async function entryDataOffset(file, name, entry) {
+  const local = view(await readSlice(file, entry.localOffset, 30));
+  if (local.getUint32(0, true) !== ZIP_LOCAL) {
+    throw packError(`the local header of ${name} is damaged`);
+  }
+  const start = entry.localOffset + 30 + local.getUint16(26, true) + local.getUint16(28, true);
+  if (start + entry.size > file.size) {
+    throw packError(`${name} goes past the end of the file`);
+  }
+  return start;
+}
+
+let crcTable = null;
+
+/** The CRC-32 of the zip format, for the manifest (the chunks have their SHA-256). */
+function crc32(bytes) {
+  if (!crcTable) {
+    crcTable = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) {
+        c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      }
+      crcTable[n] = c >>> 0;
+    }
+  }
+  let crc = 0xffffffff;
+  for (let index = 0; index < bytes.length; index++) {
+    crc = crcTable[(crc ^ bytes[index]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** The manifest text of a pack, its CRC-32 checked; the C# side validates its content. */
+async function readPackManifestText(file, byName) {
+  const entry = byName.get(PACK_MANIFEST);
+  if (!entry) {
+    throw packError(`no ${PACK_MANIFEST}`);
+  }
+  if (entry.size > MAX_MANIFEST_BYTES) {
+    throw packError(`${PACK_MANIFEST} is ${entry.size} bytes, more than the ${MAX_MANIFEST_BYTES} accepted`);
+  }
+  const bytes = await readSlice(file, await entryDataOffset(file, PACK_MANIFEST, entry), entry.size);
+  if (crc32(bytes) !== entry.crc32) {
+    throw packError(`${PACK_MANIFEST} is damaged (its CRC-32 does not match)`);
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch (error) {
+    throw new StorageError("manifest-invalid", `${PACK_MANIFEST} is not UTF-8: ${error.message}`);
+  }
+}
+
+async function readPackManifest(file) {
+  return readPackManifestText(file, await readPackDirectory(file));
+}
+
+function validateImportCommand(command) {
+  checkNames(command.image, command.version);
+  if (command.user !== undefined && command.user !== null) {
+    checkUser(command.user);
+  }
+  if (typeof command.metadata !== "string" || command.metadata.length > MAX_TEXT_BYTES) {
+    throw new StorageError("protocol", "import needs a manifest and a metadata text");
+  }
+  checkPackFile(command.file);
+  const manifest = parseManifestText(command.manifest);
+  if (manifest.image !== command.image || manifest.version !== command.version) {
+    throw new StorageError("protocol", "the manifest does not describe the image of the command");
+  }
+  return manifest;
+}
+
+/** Copies the chunks of a pack into a fresh version directory; see the section comment. */
+class PackImport {
+  constructor(id, command, manifest, directory, controller) {
+    this.id = id;
+    this.command = command;
+    this.manifest = manifest;
+    this.directory = directory;
+    this.controller = controller;
+    this.payload = null;
+    this.bytesVerified = 0;
+    this.chunksVerified = 0;
+    this.startedAt = performance.now();
+    this.lastProgress = 0;
+  }
+
+  progress(force) {
+    const now = performance.now();
+    if (!force && now - this.lastProgress < PROGRESS_INTERVAL_MS) {
+      return;
+    }
+    this.lastProgress = now;
+    const seconds = Math.max(0.1, (now - this.startedAt) / 1000);
+    send({
+      type: "progress",
+      id: this.id,
+      bytesVerified: this.bytesVerified,
+      bytesTotal: this.manifest.size,
+      chunksVerified: this.chunksVerified,
+      chunksTotal: this.manifest.chunks.length,
+      bytesPerSecond: Math.round(this.bytesVerified / seconds),
+    });
+  }
+
+  throwIfCancelled() {
+    if (this.controller.signal.aborted) {
+      throw cancelled();
+    }
+  }
+
+  /** Every chunk entry the manifest needs, with the right size, found before anything is written. */
+  async locateChunks(byName) {
+    const file = this.command.file;
+    const offsets = [];
+    for (let index = 0; index < this.manifest.chunks.length; index++) {
+      const name = chunkFileName(index);
+      const entry = byName.get(name);
+      if (!entry) {
+        throw packError(`${name} is missing`);
+      }
+      const length = chunkLength(this.manifest, index);
+      if (entry.size !== length) {
+        throw packError(`${name} is ${entry.size} bytes; the manifest gives ${length}`);
+      }
+      offsets.push(await entryDataOffset(file, name, entry));
+      this.throwIfCancelled();
+    }
+    return offsets;
+  }
+
+  async run(offsets, manifestSha256) {
+    const { directory, manifest, command } = this;
+    await writeText(directory, MANIFEST_FILE, command.manifest);
+    await writeText(directory, METADATA_FILE, command.metadata);
+    this.payload = await WritableFile.open(directory, PAYLOAD_FILE);
+    this.payload.truncate(manifest.size);
+    this.progress(true);
+    for (let index = 0; index < manifest.chunks.length; index++) {
+      this.throwIfCancelled();
+      const length = chunkLength(manifest, index);
+      const bytes = await readSlice(command.file, offsets[index], length);
+      const actual = await sha256(bytes);
+      if (actual !== manifest.chunks[index].sha256) {
+        throw new StorageError("chunk-integrity", `${chunkFileName(index)} hashes to ${actual}, not to ${manifest.chunks[index].sha256}: the file is altered or damaged, the import is refused`);
+      }
+      this.throwIfCancelled();
+      this.payload.write(bytes, index * manifest.chunkSize);
+      this.bytesVerified += length;
+      this.chunksVerified++;
+      this.progress(false);
+    }
+    const payload = this.payload;
+    this.payload = null;
+    payload.close();
+    // The same files a complete download leaves: the state names every chunk verified, so
+    // read-manifest checks the manifest and a later download of that version finds it complete.
+    const verified = manifest.chunks.map((chunk, index) => index);
+    await writeText(directory, STATE_FILES[1], JSON.stringify({ format: STATE_FORMAT, manifestSha256, seq: 1, verified }));
+    const metadata = parseJsonOrNull(command.metadata) || {};
+    metadata.complete = true;
+    await writeText(directory, METADATA_FILE, JSON.stringify(metadata));
+    this.progress(true);
+  }
+
+  close() {
+    const payload = this.payload;
+    this.payload = null;
+    if (payload) {
+      try {
+        payload.close();
+      } catch (error) {
+        // The directory is erased next: a failed last flush loses nothing.
+      }
+    }
+  }
+}
+
+async function importPack(id, command) {
+  const controller = new AbortController();
+  cancellable.set(id, controller); // before the first await, so an early cancel is not lost
+  try {
+    const manifest = validateImportCommand(command);
+    const manifestSha256 = await sha256(new TextEncoder().encode(command.manifest));
+    const byName = await readPackDirectory(command.file);
+    if ((await readPackManifestText(command.file, byName)) !== command.manifest) {
+      throw packError(`${PACK_MANIFEST} is not the manifest that was checked (the file changed)`);
+    }
+    await withImageLock(command.image, command.version, async () => {
+      // A previous version directory (an import cut by a reload, an older copy) is replaced whole.
+      await removeVersion(command.image, command.version, command.user);
+      const directory = await imageDirectory(command.image, command.version, true, command.user);
+      const job = new PackImport(id, command, manifest, directory, controller);
+      let succeeded = false;
+      try {
+        const offsets = await job.locateChunks(byName);
+        await job.run(offsets, manifestSha256);
+        succeeded = true;
+      } finally {
+        job.close();
+        if (!succeeded) {
+          await removeVersion(command.image, command.version, command.user).catch(() => {});
+        }
+      }
+      send({ type: "done", id, bytesOnDisk: await directoryBytes(directory) });
+    }, command.user);
+  } finally {
+    cancellable.delete(id);
+  }
 }
 
 // --- the state of each user (work item 8, decision 287 A) -----------------------------------------
@@ -1050,13 +1525,10 @@ async function deleteImage(image, version) {
 // disks. <user> is the stable identifier Kazo gives (32 hexadecimal digits); the C# code passes the
 // user it acts for, and this worker accepts nothing else than such a directory and a plain .json name.
 
-const USERS = "users";
 const MAX_USER_FILE_BYTES = 4 * 1024 * 1024;
 
 function checkUserFile(user, name) {
-  if (typeof user !== "string" || !/^[0-9a-f]{32}$/.test(user) || /^0{32}$/.test(user)) {
-    throw new StorageError("protocol", "invalid user identifier");
-  }
+  checkUser(user);
   if (typeof name !== "string" || name.length > MAX_NAME || !/^[a-z][a-z0-9-]*\.json$/.test(name)) {
     throw new StorageError("protocol", "invalid user file name");
   }
@@ -1224,8 +1696,8 @@ async function estimate() {
 }
 
 /** The local manifest copy, pinned to the hash the resume state recorded when the download accepted it. */
-async function readManifest(image, version) {
-  const directory = await imageDirectory(image, version, false);
+async function readManifest(image, version, user) {
+  const directory = await imageDirectory(image, version, false, user);
   const text = await readText(directory, MANIFEST_FILE);
   if (text === null) {
     throw new StorageError("not-found", `${image} ${version}: no manifest in the repository`);
@@ -1247,7 +1719,7 @@ async function verify(id, command) {
   cancellable.set(id, controller);
   try {
     return await withImageLock(command.image, command.version, async () => {
-      const directory = await imageDirectory(command.image, command.version, false);
+      const directory = await imageDirectory(command.image, command.version, false, command.user);
       return withSyncHandle(directory, PAYLOAD_FILE, false, async (handle) => {
         const buffer = new Uint8Array(Math.min(manifest.chunkSize, manifest.size));
         const bad = [];
@@ -1274,7 +1746,7 @@ async function verify(id, command) {
         report();
         return { chunksTotal: manifest.chunks.length, bad };
       });
-    });
+    }, command.user);
   } finally {
     cancellable.delete(id);
   }
@@ -1289,7 +1761,7 @@ async function handle(message) {
       await fetchManifest(id, message.url, message.sha256);
       break;
     case "read-state":
-      await readState(id, message.image, message.version);
+      await readState(id, message.image, message.version, message.user);
       break;
     case "download":
       await download(id, message); // answers "done" itself once the metadata is marked complete
@@ -1302,12 +1774,12 @@ async function handle(message) {
       break;
     }
     case "list": {
-      const { images, repositoryBytes } = await listImages();
+      const { images, repositoryBytes } = await listImages(message.user);
       send({ type: "images", id, images, repositoryBytes });
       break;
     }
     case "delete":
-      await deleteImage(message.image, message.version);
+      await deleteImage(message.image, message.version, message.user);
       send({ type: "done", id });
       break;
     case "list-layers":
@@ -1316,6 +1788,9 @@ async function handle(message) {
     case "delete-layers":
       await deleteLayers(message.set);
       send({ type: "done", id });
+      break;
+    case "create-data-disk":
+      send({ type: "disk", id, ...(await createDataDisk(message)) });
       break;
     case "estimate":
       send({ type: "estimate", id, ...(await estimate()) });
@@ -1332,10 +1807,16 @@ async function handle(message) {
       send({ type: "done", id });
       break;
     case "read-manifest":
-      send({ type: "manifest", id, text: await readManifest(message.image, message.version) });
+      send({ type: "manifest", id, text: await readManifest(message.image, message.version, message.user) });
       break;
     case "verify":
       send({ type: "verified", id, ...(await verify(id, message)) });
+      break;
+    case "read-pack":
+      send({ type: "manifest", id, text: await readPackManifest(message.file) });
+      break;
+    case "import":
+      await importPack(id, message); // answers "done" itself once the metadata is marked complete
       break;
     default:
       throw new StorageError("protocol", `unknown message type ${message.type}`);
@@ -1344,8 +1825,12 @@ async function handle(message) {
 
 onmessage = async (event) => {
   let message;
+  // A command that carries a file (ADR 0003: read-pack, import) comes as {command, file}: the File
+  // itself, never its bytes, so a pack of gigabytes is read in slices here.
+  const data = event.data;
+  const file = data && typeof data === "object" && typeof data.command === "string" ? data.file : undefined;
   try {
-    message = JSON.parse(String(event.data));
+    message = JSON.parse(String(file === undefined ? data : data.command));
   } catch (error) {
     fail(undefined, new StorageError("protocol", `not a JSON message: ${error.message}`));
     return;
@@ -1354,6 +1839,7 @@ onmessage = async (event) => {
     fail(undefined, new StorageError("protocol", "message without a type or an id"));
     return;
   }
+  message.file = file; // only from the structured message: a JSON command never names a file
   try {
     await handle(message);
   } catch (error) {

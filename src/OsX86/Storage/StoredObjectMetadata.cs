@@ -56,7 +56,7 @@ public sealed class StoredObjectMetadata
     /// <summary>The version of that image.</summary>
     public required string ImageVersion { get; init; }
 
-    /// <summary>The engine versions that produced the object (<c>v86</c> at least).</summary>
+    /// <summary>The engine versions that produced the object (<c>v86</c> or <c>unkernel</c> at least).</summary>
     public required IReadOnlyDictionary<string, string> Engine { get; init; }
 
     /// <summary>When the object was created.</summary>
@@ -100,6 +100,25 @@ public sealed class StoredObjectMetadata
         };
     }
 
+    /// <summary>
+    /// Builds the metadata of the data disk of a VM started from the image a manifest describes
+    /// (Kazo Droid work item 3): a whole writable disk (<see cref="StoredObjectKind.Disk"/>), empty
+    /// when created, which the guest formats on its first start.
+    /// </summary>
+    public static StoredObjectMetadata ForDataDisk(ImageManifest manifest, DateTimeOffset created)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        return new StoredObjectMetadata
+        {
+            Kind = StoredObjectKind.Disk,
+            Image = manifest.Image,
+            ImageVersion = manifest.Version,
+            Engine = manifest.Engine,
+            Created = created,
+            Complete = true,
+        };
+    }
+
     /// <summary>The JSON text of the metadata, as written in the OPFS.</summary>
     public string ToJson() => JsonSerializer.Serialize(this, StorageJsonContext.Default.StoredObjectMetadata);
 
@@ -129,9 +148,9 @@ public sealed class StoredObjectMetadata
             throw new StorageException(StorageErrorCodes.ManifestInvalid, $"The metadata is invalid: {exception.Message}", exception);
         }
 
-        if (metadata is null || !StorageLayout.IsValidImageId(metadata.Image) || !StorageLayout.IsValidVersion(metadata.ImageVersion) || metadata.Engine is null || !metadata.Engine.ContainsKey("v86"))
+        if (metadata is null || !StorageLayout.IsValidImageId(metadata.Image) || !StorageLayout.IsValidVersion(metadata.ImageVersion) || metadata.Engine is null || !(metadata.Engine.ContainsKey(ImageManifest.V86EngineName) || metadata.Engine.ContainsKey(ImageManifest.UnkernelEngineName)))
         {
-            throw new StorageException(StorageErrorCodes.ManifestInvalid, "The metadata is invalid: image, imageVersion or engine.v86 is missing or malformed.");
+            throw new StorageException(StorageErrorCodes.ManifestInvalid, "The metadata is invalid: image, imageVersion or engine (v86 or unkernel) is missing or malformed.");
         }
 
         return metadata;

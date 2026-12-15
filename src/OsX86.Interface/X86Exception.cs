@@ -70,6 +70,18 @@ public static class X86ErrorCodes
     /// <summary>No network rule has that number (<c>x86 rules remove</c>, work item 12).</summary>
     public const string RuleNotFound = "rule-not-found";
 
+    /// <summary>An imported file is not an image pack Os-x86 reads: not a zip without compression, no manifest, a manifest refused (ADR 0003). Nothing was written.</summary>
+    public const string ImageInvalid = "image-invalid";
+
+    /// <summary>A chunk of an imported image does not match the SHA-256 of its manifest: the file is altered or damaged (ADR 0003). What was copied is erased.</summary>
+    public const string ImageIntegrity = "image-integrity";
+
+    /// <summary>The storage of the browser has no room for the image (the quota is checked before copying, ADR 0003).</summary>
+    public const string StorageFull = "storage-full";
+
+    /// <summary>The operation needs an authenticated administrator (decision 124.4: importing a shared image).</summary>
+    public const string AdministratorRequired = "admin-required";
+
     /// <summary>The VM already has a screen open (ADR 0002: one screen per VM); close it first.</summary>
     public const string ScreenBusy = "screen-busy";
 

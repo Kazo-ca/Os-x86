@@ -127,6 +127,16 @@ pas besoin de zstd.
 - `check` recalcule tout : taille et SHA-256 de chaque morceau, table de chaque entrée,
   décompression et SHA-256 du contenu, `manifest.sha256`.
 
+### Paquet `.x86pack` (ADR 0003)
+
+Pour une image que l'usager apporte lui-même (le paquet Android de Kazo Droid), le dossier d'un
+paquet devient un seul fichier : `python -I images/tools/make-x86pack.py <dossier> <sortie.x86pack>`.
+L'outil lit `manifest.json` (format 1, un seul moteur : `v86` ou `unkernel`), vérifie la longueur
+et le SHA-256 de chaque morceau, puis écrit un zip stocké (sans compression, zip64 au besoin) :
+`manifest.json` d'abord, les morceaux dans l'ordre, puis les autres fichiers du dossier (licences,
+sources), par un fichier temporaire `.part` renommé à la fin. L'import dans le navigateur est
+décrit dans [`stockage.md`](stockage.md#images-apportées-par-lusager-kazo-droid-chantier-3-adr-0003).
+
 ## Les recettes
 
 ### linux-base (201 A)

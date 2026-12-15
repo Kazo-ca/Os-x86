@@ -55,11 +55,15 @@ public sealed class ImageStore : IAsyncDisposable
     }
 
     /// <summary>The image versions present in the repository, complete or not.</summary>
-    public async ValueTask<IReadOnlyList<StoredImage>> ListAsync(CancellationToken cancellationToken)
+    public ValueTask<IReadOnlyList<StoredImage>> ListAsync(CancellationToken cancellationToken) => ListAsync(null, cancellationToken);
+
+    /// <summary>The image versions of the shared repository (<paramref name="owner"/> null) or of a user's personal one (ADR 0003), complete or not.</summary>
+    public async ValueTask<IReadOnlyList<StoredImage>> ListAsync(Guid? owner, CancellationToken cancellationToken)
     {
+        CheckOwner(owner);
         int id = await PrepareAsync(cancellationToken).ConfigureAwait(false);
-        StorageMessage answer = await RequestAsync(StorageProtocol.List(id), id, StorageProtocol.Types.Images, null, cancellationToken).ConfigureAwait(false);
-        return (answer.Images ?? []).Select(ToStoredImage).ToList();
+        StorageMessage answer = await RequestAsync(StorageProtocol.List(id, owner), id, StorageProtocol.Types.Images, null, cancellationToken).ConfigureAwait(false);
+        return (answer.Images ?? []).Select(entry => ToStoredImage(entry) with { Owner = owner }).ToList();
     }
 
     /// <summary>What the browser reports about the storage of the origin, plus what the repository occupies.</summary>
@@ -111,11 +115,15 @@ public sealed class ImageStore : IAsyncDisposable
 
     /// <summary>Deletes one image version, whatever its state; nothing when it does not exist.</summary>
     /// <exception cref="StorageException"><see cref="StorageErrorCodes.Locked"/> while a download writes it.</exception>
-    public async ValueTask DeleteAsync(string image, string version, CancellationToken cancellationToken)
+    public ValueTask DeleteAsync(string image, string version, CancellationToken cancellationToken) => DeleteAsync(image, version, null, cancellationToken);
+
+    /// <summary>Deletes one image version of the shared repository (<paramref name="owner"/> null) or of a user's personal one; nothing when it does not exist.</summary>
+    /// <exception cref="StorageException"><see cref="StorageErrorCodes.Locked"/> while a download or an import writes it.</exception>
+    public async ValueTask DeleteAsync(string image, string version, Guid? owner, CancellationToken cancellationToken)
     {
-        StorageLayout.ImageDirectory(image, version);
+        StorageLayout.ImageDirectory(image, version, owner);
         int id = await PrepareAsync(cancellationToken).ConfigureAwait(false);
-        await RequestAsync(StorageProtocol.Delete(id, image, version), id, StorageProtocol.Types.Done, null, cancellationToken).ConfigureAwait(false);
+        await RequestAsync(StorageProtocol.Delete(id, image, version, owner), id, StorageProtocol.Types.Done, null, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -159,11 +167,14 @@ public sealed class ImageStore : IAsyncDisposable
     }
 
     /// <summary>Reads the local copy of the manifest of a stored image version, validated (an unknown format is refused, decision 169).</summary>
-    public async ValueTask<ImageManifest> ReadManifestAsync(string image, string version, CancellationToken cancellationToken)
+    public ValueTask<ImageManifest> ReadManifestAsync(string image, string version, CancellationToken cancellationToken) => ReadManifestAsync(image, version, null, cancellationToken);
+
+    /// <summary>Reads the local manifest of an image version of the shared repository (<paramref name="owner"/> null) or of a user's personal one, validated.</summary>
+    public async ValueTask<ImageManifest> ReadManifestAsync(string image, string version, Guid? owner, CancellationToken cancellationToken)
     {
-        StorageLayout.ImageDirectory(image, version);
+        StorageLayout.ImageDirectory(image, version, owner);
         int id = await PrepareAsync(cancellationToken).ConfigureAwait(false);
-        StorageMessage answer = await RequestAsync(StorageProtocol.ReadManifest(id, image, version), id, StorageProtocol.Types.Manifest, null, cancellationToken).ConfigureAwait(false);
+        StorageMessage answer = await RequestAsync(StorageProtocol.ReadManifest(id, image, version, owner), id, StorageProtocol.Types.Manifest, null, cancellationToken).ConfigureAwait(false);
         ImageManifest manifest = ImageManifest.Parse(answer.Text ?? string.Empty);
         if (manifest.Image != image || manifest.Version != version)
         {
@@ -233,12 +244,167 @@ public sealed class ImageStore : IAsyncDisposable
         }
     }
 
-    /// <summary>Re-reads and hashes every chunk of a stored image against its local manifest.</summary>
-    public async ValueTask<VerificationResult> VerifyAsync(string image, string version, IProgress<DownloadProgress>? progress, CancellationToken cancellationToken)
+    /// <summary>The smallest data disk (1 MiB).</summary>
+    public const long MinDataDiskBytes = 1024 * 1024;
+
+    /// <summary>The largest data disk (64 GiB): what the worker accepts.</summary>
+    public const long MaxDataDiskBytes = 64L * 1024 * 1024 * 1024;
+
+    /// <summary>
+    /// Gives the data disk of a VM (Kazo Droid work item 3): <c>osx86/layers/&lt;set&gt;/data.layer</c>,
+    /// a whole writable disk next to the VM's write layers, deleted with them. A disk already there is
+    /// returned as it is, with its data, whatever <paramref name="sizeBytes"/> says. Otherwise the
+    /// quota is checked, then the worker creates it empty at its full size.
+    /// </summary>
+    /// <param name="set">The layer set of the VM (<c>VmRecord.EffectiveLayerSet</c>).</param>
+    /// <param name="manifest">The image the VM starts from, recorded in the disk's metadata.</param>
+    /// <param name="sizeBytes">The size of a new disk: <see cref="MinDataDiskBytes"/> to <see cref="MaxDataDiskBytes"/>, a multiple of 512.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <exception cref="ArgumentException">The layer set or the size is invalid.</exception>
+    /// <exception cref="StorageException"><see cref="StorageErrorCodes.QuotaExceeded"/>, <see cref="StorageErrorCodes.Locked"/> while an engine runs on the set.</exception>
+    public async ValueTask<DataDisk> CreateDataDiskAsync(string set, ImageManifest manifest, long sizeBytes, CancellationToken cancellationToken)
     {
-        ImageManifest manifest = await ReadManifestAsync(image, version, cancellationToken).ConfigureAwait(false);
+        StorageLayout.LayerDirectory(set);
+        ArgumentNullException.ThrowIfNull(manifest);
+        if (sizeBytes < MinDataDiskBytes || sizeBytes > MaxDataDiskBytes || sizeBytes % 512 != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sizeBytes), sizeBytes, $"A data disk is {MinDataDiskBytes} to {MaxDataDiskBytes} bytes, a multiple of 512.");
+        }
+
+        StoredLayer? existing = (await ListLayersAsync(set, cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(layer => layer.Disk == StorageLayout.DataDiskName);
+        if (existing is { Bytes: long bytes })
+        {
+            return new DataDisk(set, bytes, Created: false);
+        }
+
+        await EnsureRoomAsync(sizeBytes, $"The data disk of {set}", cancellationToken).ConfigureAwait(false);
+        int id = await PrepareAsync(cancellationToken).ConfigureAwait(false);
+        var command = new CreateDataDiskCommand
+        {
+            Id = id,
+            Set = set,
+            Size = sizeBytes,
+            Metadata = StoredObjectMetadata.ForDataDisk(manifest, _time.GetUtcNow()).ToJson(),
+        };
+        StorageMessage answer = await RequestAsync(StorageProtocol.CreateDataDisk(command), id, StorageProtocol.Types.Disk, null, cancellationToken).ConfigureAwait(false);
+        return new DataDisk(set, answer.Bytes, answer.Created);
+    }
+
+    /// <summary>The room kept free beyond the payload when an import checks the quota (the manifest, the metadata, the state files).</summary>
+    public const long ImportHeadroomBytes = 4 * 1024 * 1024;
+
+    /// <summary>
+    /// Imports an image pack the user brought (ADR 0003, a <c>.x86pack</c>): the worker reads the zip
+    /// directory of the file and gives the manifest; it is validated here before anything is written
+    /// (decision 169). An image already complete with the same manifest is kept as it is. Otherwise
+    /// the quota is checked, then the worker copies each chunk, checks its SHA-256 against the
+    /// manifest and writes it. A failure or a cancellation erases the version directory (no resume:
+    /// the file is local).
+    /// </summary>
+    /// <param name="file">The browser file, in the form the channel carries (<see cref="IStorageWorkerChannel.PostWithFileAsync"/>).</param>
+    /// <param name="owner">The user whose personal image it becomes (decision 128), or <see langword="null"/> for a shared image (124.4).</param>
+    /// <param name="progress">Receives the progress: <see cref="DownloadPhase.Planning"/> while the manifest is read, <see cref="DownloadPhase.Downloading"/> while chunks are copied.</param>
+    /// <param name="cancellationToken">Cancels the import; the partial copy is erased.</param>
+    /// <exception cref="StorageException"><see cref="StorageErrorCodes.PackInvalid"/>, <see cref="StorageErrorCodes.ManifestInvalid"/>,
+    /// <see cref="StorageErrorCodes.FormatUnsupported"/>, <see cref="StorageErrorCodes.ChunkIntegrity"/>, <see cref="StorageErrorCodes.QuotaExceeded"/>, ...</exception>
+    /// <exception cref="OperationCanceledException">The caller cancelled.</exception>
+    public async ValueTask<StoredImage> ImportAsync(object file, Guid? owner, IProgress<DownloadProgress>? progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        CheckOwner(owner);
+        var current = new DownloadProgress(DownloadPhase.Idle, 0, 0, 0, 0, 0);
+        void Report(DownloadProgress next)
+        {
+            current = next;
+            progress?.Report(next);
+        }
+
+        try
+        {
+            int id = await PrepareAsync(cancellationToken).ConfigureAwait(false);
+            Report(new DownloadProgress(DownloadPhase.Planning, 0, 0, 0, 0, 0));
+            StorageMessage read = await RequestAsync(StorageProtocol.ReadPack(id), id, StorageProtocol.Types.Manifest, null, cancellationToken, file: file).ConfigureAwait(false);
+            ImageManifest manifest = ImageManifest.Parse(read.Text ?? string.Empty);
+            Report(new DownloadProgress(DownloadPhase.Planning, 0, manifest.Size, 0, manifest.ChunkCount, 0));
+
+            int stateId = NextId();
+            StorageMessage stored = await RequestAsync(StorageProtocol.ReadState(stateId, manifest.Image, manifest.Version, owner), stateId, StorageProtocol.Types.State, null, cancellationToken).ConfigureAwait(false);
+            if (stored.State is { Complete: true } state && string.Equals(state.ManifestSha256, manifest.Sha256, StringComparison.Ordinal))
+            {
+                Report(new DownloadProgress(DownloadPhase.Completed, manifest.Size, manifest.Size, manifest.ChunkCount, manifest.ChunkCount, 0));
+                return Imported(manifest, owner, manifest.Size);
+            }
+
+            await EnsureRoomAsync(manifest, cancellationToken).ConfigureAwait(false);
+            int importId = NextId();
+            var command = new ImportCommand
+            {
+                Id = importId,
+                Image = manifest.Image,
+                Version = manifest.Version,
+                User = StorageProtocol.UserText(owner),
+                Manifest = manifest.Json,
+                Metadata = StoredObjectMetadata.ForImage(manifest, _time.GetUtcNow()).ToJson(),
+            };
+            Report(new DownloadProgress(DownloadPhase.Downloading, 0, manifest.Size, 0, manifest.ChunkCount, 0));
+            StorageMessage done = await RequestAsync(StorageProtocol.Import(command), importId, StorageProtocol.Types.Done, message => Report(ToProgress(DownloadPhase.Downloading, message)), cancellationToken, cancellable: true, file: file).ConfigureAwait(false);
+            Report(new DownloadProgress(DownloadPhase.Completed, manifest.Size, manifest.Size, manifest.ChunkCount, manifest.ChunkCount, 0));
+            return Imported(manifest, owner, done.BytesOnDisk);
+        }
+        catch (OperationCanceledException)
+        {
+            Report(current with { Phase = DownloadPhase.Cancelled, BytesPerSecond = 0 });
+            throw;
+        }
+        catch (Exception exception) when (exception is StorageException or ObjectDisposedException)
+        {
+            Report(current with { Phase = DownloadPhase.Failed, BytesPerSecond = 0 });
+            throw;
+        }
+    }
+
+    private static StoredImage Imported(ImageManifest manifest, Guid? owner, long bytesOnDisk) =>
+        new(manifest.Image, manifest.Version, manifest.Size, bytesOnDisk, true, StoredObjectMetadata.CurrentFormat, manifest.Engine) { Owner = owner };
+
+    /// <summary>ADR 0003 §2: the quota is checked before the copy starts, so a pack too large for the browser is refused at once instead of failing near the end.</summary>
+    private ValueTask EnsureRoomAsync(ImageManifest manifest, CancellationToken cancellationToken) =>
+        EnsureRoomAsync(manifest.Size, $"The image {manifest.Image} {manifest.Version}", cancellationToken);
+
+    private async ValueTask EnsureRoomAsync(long size, string what, CancellationToken cancellationToken)
+    {
+        StorageEstimate estimate = await EstimateAsync(cancellationToken).ConfigureAwait(false);
+        if (estimate.Quota <= 0)
+        {
+            return; // the browser does not say: the writes themselves report quota-exceeded
+        }
+
+        long free = Math.Max(0, estimate.Quota - estimate.Usage);
+        long needed = size + ImportHeadroomBytes;
+        if (free < needed)
+        {
+            throw new StorageException(StorageErrorCodes.QuotaExceeded, $"{what} needs {needed} bytes; the browser leaves {free} bytes to this site. Nothing was written.");
+        }
+    }
+
+    private static void CheckOwner(Guid? owner)
+    {
+        if (owner == Guid.Empty)
+        {
+            throw new ArgumentException("A user has a stable identifier (decision 190 A); the empty GUID is none.", nameof(owner));
+        }
+    }
+
+    /// <summary>Re-reads and hashes every chunk of a stored image against its local manifest.</summary>
+    public ValueTask<VerificationResult> VerifyAsync(string image, string version, IProgress<DownloadProgress>? progress, CancellationToken cancellationToken) =>
+        VerifyAsync(image, version, null, progress, cancellationToken);
+
+    /// <summary>Re-reads and hashes every chunk of an image of the shared repository (<paramref name="owner"/> null) or of a user's personal one.</summary>
+    public async ValueTask<VerificationResult> VerifyAsync(string image, string version, Guid? owner, IProgress<DownloadProgress>? progress, CancellationToken cancellationToken)
+    {
+        ImageManifest manifest = await ReadManifestAsync(image, version, owner, cancellationToken).ConfigureAwait(false);
         int id = NextId();
-        var command = new VerifyCommand { Id = id, Image = image, Version = version, Manifest = manifest.Json };
+        var command = new VerifyCommand { Id = id, Image = image, Version = version, Manifest = manifest.Json, User = StorageProtocol.UserText(owner) };
         StorageMessage answer = await RequestAsync(StorageProtocol.Verify(command), id, StorageProtocol.Types.Verified, message => progress?.Report(ToProgress(DownloadPhase.Downloading, message)), cancellationToken, cancellable: true).ConfigureAwait(false);
         return new VerificationResult(answer.ChunksTotal, answer.Bad ?? []);
     }
@@ -327,7 +493,7 @@ public sealed class ImageStore : IAsyncDisposable
         }
     }
 
-    private async ValueTask<StorageMessage> RequestAsync(string json, int id, string expectedType, Action<StorageMessage>? onProgress, CancellationToken cancellationToken, bool cancellable = false)
+    private async ValueTask<StorageMessage> RequestAsync(string json, int id, string expectedType, Action<StorageMessage>? onProgress, CancellationToken cancellationToken, bool cancellable = false, object? file = null)
     {
         var request = new PendingRequest(expectedType, onProgress);
         lock (_lock)
@@ -341,7 +507,19 @@ public sealed class ImageStore : IAsyncDisposable
         // cancellation is observed on the wait below and answered with a cancel command when it matters.
         try
         {
-            await _channel.PostAsync(json, CancellationToken.None).ConfigureAwait(false);
+            if (file is null)
+            {
+                await _channel.PostAsync(json, CancellationToken.None).ConfigureAwait(false);
+            }
+            else
+            {
+                await _channel.PostWithFileAsync(json, file, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+        catch (ArgumentException)
+        {
+            Remove(id);
+            throw; // a file the channel cannot carry: the caller's mistake, not the worker's
         }
         catch (StorageException)
         {
