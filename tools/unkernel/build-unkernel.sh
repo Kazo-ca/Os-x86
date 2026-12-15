@@ -31,9 +31,10 @@ FORK_BRANCH="wasmdroid/v3"
 FORK_COMMIT="167b7b6"
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-out="${1:-$root/build/unkernel}"
-work="${UNKERNEL_WORK:-$root/build/unkernel-work}"
-src="${UNKERNEL_SRC:-$work/unkernel}"
+# Absolute paths: the build runs inside the clone.
+out="$(realpath -m "${1:-$root/build/unkernel}")"
+work="$(realpath -m "${UNKERNEL_WORK:-$root/build/unkernel-work}")"
+src="$(realpath -m "${UNKERNEL_SRC:-$work/unkernel}")"
 
 say() { printf '\n== %s (%s)\n' "$*" "$(date -u +%H:%M:%S)"; }
 
@@ -130,4 +131,5 @@ node "$root/tools/unkernel/describe-build.mjs" "$out.tmp" "$src" "$FORK_URL" "$F
 rm -rf "$out"
 mv "$out.tmp" "$out"
 say "done"
+ls -l "$out"
 cat "$out/build.json"
