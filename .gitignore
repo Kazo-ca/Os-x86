@@ -17,3 +17,6 @@ artifacts/
 coverage.json
 coverage.*.json
 coverage.cobertura.xml
+
+# Outputs of tools/unkernel/build-unkernel.sh (its clone and build trees).
+/build/

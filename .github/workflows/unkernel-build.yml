@@ -1,0 +1,68 @@
+# Builds unkernel from source (tools/unkernel/build-unkernel.sh: the wasmdroid fork pinned there,
+# both kernel variants, the GL renderer and the SDK) and uploads the result as the artifact
+# "unkernel". To vendor it: download the artifact, then
+#   python3 -I tools/unkernel/vendor-unkernel.py DIR
+# and commit src/OsX86.Feature/wwwroot/unkernel (Kazo Droid work item 2, ADR 0005).
+#
+# By hand (Actions > unkernel build > Run workflow, once this file is on the default branch), and
+# on a push to an android/* branch that changes the build tool: it takes hours, mostly the patched
+# wasm-ld (cached) and the four kernels.
+name: unkernel build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["android/**"]
+    paths:
+      - "tools/unkernel/**"
+      - ".github/workflows/unkernel-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang 22 and host tools
+        run: |
+          sudo install -d -m 0755 /etc/apt/keyrings
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/keyrings/apt.llvm.org.asc >/dev/null
+          echo "deb [signed-by=/etc/apt/keyrings/apt.llvm.org.asc] http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" |
+            sudo tee /etc/apt/sources.list.d/llvm-22.list >/dev/null
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            clang-22 lld-22 llvm-22 zstd cmake ninja-build flex bison bc m4 e2fsprogs patch meson pkg-config
+          echo /usr/lib/llvm-22/bin >> "$GITHUB_PATH"
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - name: pnpm
+        run: npm install -g pnpm@12.14.0
+
+      - name: Cache the patched wasm-ld
+        uses: actions/cache@v4
+        with:
+          path: build/unkernel-work/unkernel/vendor/toolchain
+          key: unkernel-toolchain-${{ hashFiles('tools/unkernel/build-unkernel.sh') }}
+
+      - name: Build
+        run: tools/unkernel/build-unkernel.sh build/unkernel
+
+      - name: Vendor into the Feature (checks the 64 MiB limit)
+        run: python3 -I tools/unkernel/vendor-unkernel.py build/unkernel
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unkernel
+          path: build/unkernel
+          if-no-files-found: error
