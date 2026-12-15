@@ -44,6 +44,9 @@ internal sealed class SimulatedStorageWorkerChannel : IStorageWorkerChannel
     /// <summary>What <c>list</c> returns.</summary>
     public List<object> Images { get; } = [];
 
+    /// <summary>What <c>list</c> returns for a user's personal repository (ADR 0003), by the user's <c>N</c> id.</summary>
+    public Dictionary<string, List<object>> UserImages { get; } = [];
+
     /// <summary>What <c>list-layers</c> returns, per layer set.</summary>
     public Dictionary<string, List<object>> Layers { get; } = [];
 
@@ -86,6 +89,21 @@ internal sealed class SimulatedStorageWorkerChannel : IStorageWorkerChannel
     /// <summary>When set, cancelled as soon as a download command is posted, before the post completes.</summary>
     public CancellationTokenSource? CancelOnDownloadPost { get; set; }
 
+    /// <summary>The quota the estimate reports (bytes); 0 for a browser that does not say.</summary>
+    public long Quota { get; set; } = 10_000_000;
+
+    /// <summary>What <c>read-pack</c> answers (ADR 0003); null answers <c>pack-invalid</c>.</summary>
+    public string? PackManifest { get; set; }
+
+    /// <summary>When set, an <c>import</c> fails with this error after one progress message.</summary>
+    public (string Code, string Message)? ImportError { get; set; }
+
+    /// <summary>The files posted with a command, in order (the JS File the user chose).</summary>
+    public List<object> Files { get; } = [];
+
+    /// <summary>The last import command received, parsed.</summary>
+    public JsonElement? LastImport { get; private set; }
+
     /// <summary>The last download command received, parsed.</summary>
     public JsonElement? LastDownload { get; private set; }
 
@@ -102,6 +120,12 @@ internal sealed class SimulatedStorageWorkerChannel : IStorageWorkerChannel
         {
             await SendAsync(new { type = "ready", opfs = ReadyOpfs, locks = ReadyLocks });
         }
+    }
+
+    public ValueTask PostWithFileAsync(string json, object file, CancellationToken cancellationToken)
+    {
+        Files.Add(file);
+        return PostAsync(json, cancellationToken);
     }
 
     public async ValueTask PostAsync(string json, CancellationToken cancellationToken)
@@ -148,7 +172,15 @@ internal sealed class SimulatedStorageWorkerChannel : IStorageWorkerChannel
                 await AnswerCancelAsync(root.GetProperty("target").GetInt32());
                 break;
             case "list":
-                await SendAsync(new { type = "images", id, images = Images, repositoryBytes = 1234 });
+                await SendAsync(new
+                {
+                    type = "images",
+                    id,
+                    images = root.TryGetProperty("user", out JsonElement listUser) && listUser.ValueKind == JsonValueKind.String
+                        ? UserImages.GetValueOrDefault(listUser.GetString()!, [])
+                        : Images,
+                    repositoryBytes = 1234,
+                });
                 break;
             case "delete":
                 States.Remove(Key(root));
@@ -172,11 +204,11 @@ internal sealed class SimulatedStorageWorkerChannel : IStorageWorkerChannel
             case "estimate":
                 if (FeatureBytes is { } featureBytes)
                 {
-                    await SendAsync(new { type = "estimate", id, usage = 5000, quota = 10_000_000, repositoryBytes = 1234, featureBytes });
+                    await SendAsync(new { type = "estimate", id, usage = 5000, quota = Quota, repositoryBytes = 1234, featureBytes });
                 }
                 else
                 {
-                    await SendAsync(new { type = "estimate", id, usage = 5000, quota = 10_000_000, repositoryBytes = 1234 });
+                    await SendAsync(new { type = "estimate", id, usage = 5000, quota = Quota, repositoryBytes = 1234 });
                 }
 
                 break;
@@ -192,6 +224,25 @@ internal sealed class SimulatedStorageWorkerChannel : IStorageWorkerChannel
                 break;
             case "verify":
                 await AnswerVerifyAsync(id, root);
+                break;
+            case "create-data-disk":
+            {
+                string set = root.GetProperty("set").GetString()!;
+                long size = root.GetProperty("size").GetInt64();
+                Layers.TryAdd(set, []);
+                Layers[set].Add(new { disk = "data", bytes = size, inUse = false, metadata = root.GetProperty("metadata").GetString() });
+                await SendAsync(new { type = "disk", id, bytes = size, created = true });
+                break;
+            }
+
+            case "read-pack":
+                await (PackManifest is null
+                    ? SendAsync(new { type = "error", id, code = "pack-invalid", message = "the file is not a .x86pack (no zip directory)" })
+                    : SendAsync(new { type = "manifest", id, text = PackManifest }));
+                break;
+            case "import":
+                LastImport = root;
+                await AnswerImportAsync(id, root);
                 break;
         }
     }
@@ -235,7 +286,32 @@ internal sealed class SimulatedStorageWorkerChannel : IStorageWorkerChannel
     /// <summary>The SHA-256 of a text, as the worker computes it.</summary>
     public static string Sha256Of(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-    private static string Key(JsonElement root) => $"{root.GetProperty("image").GetString()}/{root.GetProperty("version").GetString()}";
+    /// <summary>"image/version", or "user:image/version" for a personal image.</summary>
+    private static string Key(JsonElement root) =>
+        (root.TryGetProperty("user", out JsonElement user) ? $"{user.GetString()}:" : string.Empty)
+        + $"{root.GetProperty("image").GetString()}/{root.GetProperty("version").GetString()}";
+
+    private async Task AnswerImportAsync(int id, JsonElement command)
+    {
+        using JsonDocument manifest = JsonDocument.Parse(command.GetProperty("manifest").GetString()!);
+        long size = manifest.RootElement.GetProperty("size").GetInt64();
+        int chunks = manifest.RootElement.GetProperty("chunks").GetArrayLength();
+        await SendAsync(new { type = "progress", id, bytesVerified = size / 2, bytesTotal = size, chunksVerified = chunks / 2, chunksTotal = chunks, bytesPerSecond = 2_000_000 });
+        if (ImportError is { } failure)
+        {
+            await SendAsync(new { type = "error", id, code = failure.Code, message = failure.Message });
+            return;
+        }
+
+        if (HangDownloads)
+        {
+            _hanging[id] = "import";
+            return;
+        }
+
+        States[Key(command)] = new DownloadStateSnapshot(Sha256Of(command.GetProperty("manifest").GetString()!), Enumerable.Range(0, chunks).ToList(), true);
+        await SendAsync(new { type = "done", id, bytesOnDisk = size + 700 });
+    }
 
     private async Task AnswerFetchManifestAsync(int id, string expected)
     {

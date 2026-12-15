@@ -54,6 +54,17 @@ class StorageHost {
     this.worker.postMessage(json);
   }
 
+  /**
+   * Forwards a command with the File the user chose (ADR 0003: read-pack, import). The File goes
+   * to the worker by structured clone: a reference, not a copy of its bytes.
+   */
+  postWithFile(json, file) {
+    if (typeof Blob === "undefined" || !(file instanceof Blob)) {
+      throw new Error("postWithFile needs a File or a Blob");
+    }
+    this.worker.postMessage({ command: String(json), file });
+  }
+
   /** Kills the worker at once; a download in progress keeps its verified chunks (the state is in the OPFS). */
   dispose() {
     this.disposed = true;

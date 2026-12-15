@@ -73,6 +73,12 @@ internal sealed class StorageMessage
 
     /// <summary><c>done</c> of a download: what the version directory occupies.</summary>
     public long BytesOnDisk { get; set; }
+
+    /// <summary><c>disk</c>: the size of the data disk.</summary>
+    public long Bytes { get; set; }
+
+    /// <summary><c>disk</c>: whether the data disk was created by this command (false: it was there, untouched).</summary>
+    public bool Created { get; set; }
 }
 
 /// <summary>An image version as the worker lists it (<c>images</c> message).</summary>
@@ -116,6 +122,20 @@ internal sealed class LayerSetCommand(string type, int id, string set)
     public int Id { get; } = id;
 
     public string Set { get; } = set;
+}
+
+/// <summary><c>create-data-disk</c>: the data disk of a VM in its layer set (Kazo Droid work item 3).</summary>
+internal sealed class CreateDataDiskCommand
+{
+    public string Type { get; } = "create-data-disk";
+
+    public required int Id { get; init; }
+
+    public required string Set { get; init; }
+
+    public required long Size { get; init; }
+
+    public required string Metadata { get; init; }
 }
 
 /// <summary><c>write-marker</c>: the marker file of ADR 0250 of Kazo, with its text.</summary>
@@ -169,7 +189,7 @@ internal sealed class UserFileCommand(string type, int id, string user, string n
 }
 
 /// <summary>A command on one image version: <c>read-state</c>, <c>read-manifest</c>, <c>delete</c>.</summary>
-internal sealed class ImageCommand(string type, int id, string image, string version)
+internal sealed class ImageCommand(string type, int id, string image, string version, string? user = null)
 {
     public string Type { get; } = type;
 
@@ -178,6 +198,52 @@ internal sealed class ImageCommand(string type, int id, string image, string ver
     public string Image { get; } = image;
 
     public string Version { get; } = version;
+
+    /// <summary>The owner of a personal image (ADR 0003), 32 lowercase hexadecimal digits; absent for a shared image.</summary>
+    public string? User { get; } = user;
+}
+
+/// <summary><c>list</c>: the shared images, or the personal images of <see cref="User"/> (ADR 0003).</summary>
+internal sealed class ListImagesCommand(int id, string? user)
+{
+    public string Type { get; } = "list";
+
+    public int Id { get; } = id;
+
+    public string? User { get; } = user;
+}
+
+/// <summary><c>read-pack</c> (the file goes with it): read the zip directory of a pack and answer its manifest text (ADR 0003).</summary>
+internal sealed class ReadPackCommand(int id)
+{
+    public string Type { get; } = "read-pack";
+
+    public int Id { get; } = id;
+}
+
+/// <summary>
+/// <c>import</c> (the file goes with it): copy the chunks of a pack into an image version, each one
+/// verified against the manifest, under the lock of the image; on any failure the version directory
+/// is erased (ADR 0003 §2: no resume).
+/// </summary>
+internal sealed class ImportCommand
+{
+    public string Type { get; } = "import";
+
+    public required int Id { get; init; }
+
+    public required string Image { get; init; }
+
+    public required string Version { get; init; }
+
+    /// <summary>The owner of a personal image, absent for a shared one.</summary>
+    public string? User { get; init; }
+
+    /// <summary>The manifest text the C# side accepted; the worker checks the pack holds the same.</summary>
+    public required string Manifest { get; init; }
+
+    /// <summary>The metadata text, marked complete by the worker at the end.</summary>
+    public required string Metadata { get; init; }
 }
 
 /// <summary>The <c>download</c> command: fetch, verify and write the listed chunks.</summary>
@@ -220,6 +286,9 @@ internal sealed class VerifyCommand
     public required string Version { get; init; }
 
     public required string Manifest { get; init; }
+
+    /// <summary>The owner of a personal image, absent for a shared one.</summary>
+    public string? User { get; init; }
 }
 
 /// <summary>The <c>cancel</c> command: end the download <see cref="Target"/>.</summary>
@@ -245,6 +314,10 @@ internal sealed class CancelCommand
 [JsonSerializable(typeof(LayerSetCommand))]
 [JsonSerializable(typeof(WriteMarkerCommand))]
 [JsonSerializable(typeof(UserFileCommand))]
+[JsonSerializable(typeof(ListImagesCommand))]
+[JsonSerializable(typeof(ReadPackCommand))]
+[JsonSerializable(typeof(ImportCommand))]
+[JsonSerializable(typeof(CreateDataDiskCommand))]
 internal sealed partial class StorageJsonContext : JsonSerializerContext
 {
 }
@@ -264,24 +337,34 @@ internal static class StorageProtocol
         public const string Estimate = "estimate";
         public const string Verified = "verified";
         public const string Layers = "layers";
+        public const string Disk = "disk";
         public const string Text = "text";
         public const string Error = "error";
     }
 
-    public static string List(int id) => Serialize(new SimpleStorageCommand("list", id), StorageJsonContext.Default.SimpleStorageCommand);
+    public static string List(int id, Guid? user = null) => Serialize(new ListImagesCommand(id, UserText(user)), StorageJsonContext.Default.ListImagesCommand);
 
     public static string Estimate(int id) => Serialize(new SimpleStorageCommand("estimate", id), StorageJsonContext.Default.SimpleStorageCommand);
 
     public static string FetchManifest(int id, string url, string sha256) =>
         Serialize(new FetchManifestCommand { Id = id, Url = url, Sha256 = sha256 }, StorageJsonContext.Default.FetchManifestCommand);
 
-    public static string ReadState(int id, string image, string version) => Serialize(new ImageCommand("read-state", id, image, version), StorageJsonContext.Default.ImageCommand);
+    public static string ReadState(int id, string image, string version, Guid? user = null) => Serialize(new ImageCommand("read-state", id, image, version, UserText(user)), StorageJsonContext.Default.ImageCommand);
 
-    public static string ReadManifest(int id, string image, string version) => Serialize(new ImageCommand("read-manifest", id, image, version), StorageJsonContext.Default.ImageCommand);
+    public static string ReadManifest(int id, string image, string version, Guid? user = null) => Serialize(new ImageCommand("read-manifest", id, image, version, UserText(user)), StorageJsonContext.Default.ImageCommand);
 
-    public static string Delete(int id, string image, string version) => Serialize(new ImageCommand("delete", id, image, version), StorageJsonContext.Default.ImageCommand);
+    public static string Delete(int id, string image, string version, Guid? user = null) => Serialize(new ImageCommand("delete", id, image, version, UserText(user)), StorageJsonContext.Default.ImageCommand);
+
+    public static string ReadPack(int id) => Serialize(new ReadPackCommand(id), StorageJsonContext.Default.ReadPackCommand);
+
+    public static string Import(ImportCommand command) => Serialize(command, StorageJsonContext.Default.ImportCommand);
+
+    /// <summary>The owner as the worker reads it: 32 lowercase hexadecimal digits, or null for a shared image.</summary>
+    public static string? UserText(Guid? user) => user is Guid owner ? owner.ToString("N") : null;
 
     public static string ListLayers(int id, string set) => Serialize(new LayerSetCommand("list-layers", id, set), StorageJsonContext.Default.LayerSetCommand);
+
+    public static string CreateDataDisk(CreateDataDiskCommand command) => Serialize(command, StorageJsonContext.Default.CreateDataDiskCommand);
 
     public static string DeleteLayers(int id, string set) => Serialize(new LayerSetCommand("delete-layers", id, set), StorageJsonContext.Default.LayerSetCommand);
 
